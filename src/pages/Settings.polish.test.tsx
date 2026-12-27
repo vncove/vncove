@@ -16,6 +16,7 @@ vi.mock('../hooks/useTauri', async (importOriginal) => {
 
 vi.mock('@tauri-apps/api/event', () => ({ listen: async () => () => {} }));
 
+import * as paths from '../utils/paths';
 import { Settings } from './Settings';
 
 describe('Settings polish & accessibility', () => {
@@ -54,7 +55,9 @@ describe('Settings polish & accessibility', () => {
     });
   });
 
-  it('asks for the sync folder with its own folder window', async () => {
+  it('asks for the sync folder with its own folder window', async ({ onTestFinished }) => {
+    const support = vi.spyOn(paths, 'isICloudSyncSupported').mockReturnValue(true);
+    onTestFinished(() => { support.mockRestore(); });
     useUiPrefsStore.setState({ cloudSyncEnabled: true, cloudSyncPlatform: 'external_folder', cloudSyncPath: '' });
     render(
       <MemoryRouter>
