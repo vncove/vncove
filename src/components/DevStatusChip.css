@@ -1,0 +1,20 @@
+.dev-status-chip {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.dev-status-chip.is-wip {
+  /* --hold alone is 4.2:1 on the detail header; lean it toward ink for 4.5:1. */
+  color: color-mix(in srgb, var(--hold, #6a5f7a) 70%, var(--ink));
+}
+
+.dev-status-chip.is-abandoned {
+  color: var(--dropped, #9b3d3d);
+}
+
+.dev-status-chip.is-complete {
+  color: var(--ink-faint);
+}

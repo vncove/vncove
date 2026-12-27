@@ -1,0 +1,73 @@
+name: Bug Report
+description: File a bug report to help us improve VNCove
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Report vulnerabilities privately through GitHub Security. Remove private paths, tokens and account details before posting.
+  - type: input
+    id: version
+    attributes:
+      label: VNCove Version
+      description: What version of VNCove are you running? (e.g. 0.9.0)
+      placeholder: 0.9.0
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Windows 11 / 10
+        - Linux (Ubuntu / Debian / Fedora / Arch)
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Visual Novel Engine (if applicable)
+      options:
+        - Ren'Py
+        - Godot
+        - Unity
+        - RPG Maker
+        - Tyrano
+        - KiriKiri
+        - Other / Unknown
+    validations:
+      required: false
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the Bug
+      description: A clear and concise description of what happened.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      description: How can someone reproduce this behavior?
+      placeholder: |
+        1. Import game '...'
+        2. Launch game or open Save Manager
+        3. See error
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or Console Output
+      description: Remove usernames, paths, private titles and tokens. Never attach games or personal saves. Report security problems privately.
+      render: shell

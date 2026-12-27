@@ -1,0 +1,36 @@
+<!-- description: What each tab on a VNCove game page does, from Open and Continue to sources, launch options and Ren'Py options. -->
+      <p class="lead">Select a cover in your library to open the game’s page. You can change your reading status, check for updates or choose <strong>Saves</strong> to open <a href="save-manager.html">Save Manager</a>.</p>
+
+      <h2 id="launch">Open and Continue</h2>
+      <p><strong>Open</strong> starts the game at its main menu. For Ren’Py games, <strong>Continue</strong> appears when VNCove finds a save it can load. It opens the latest one. For other engines, load your save from the game’s menu.</p>
+      <p>VNCove times your session and logs it in your journal when you quit.</p>
+
+      <h2 id="tabs">Tabs</h2>
+      <table>
+        <thead><tr><th scope="col">Tab</th><th scope="col">What it’s for</th></tr></thead>
+        <tbody>
+          <tr><td>Overview</td><td>Synopsis, quick facts, themes and tags, VNDB score, story progress, reading pace, editable details, VNDB linking and private notes.</td></tr>
+          <tr><td>Characters</td><td>The cast, with controls to hide spoiler characters. See <a href="routes-and-journal.html#cast">cast and spoilers</a>.</td></tr>
+          <tr><td>Routes &amp; Endings</td><td>Routes, endings and choices you’ve recorded. See <a href="routes-and-journal.html">routes and journal</a>.</td></tr>
+          <tr><td>Reading Journal</td><td>Sessions and notes for this game.</td></tr>
+          <tr><td>Reading Tools</td><td>Art Shelf, Music Shelf, fonts and translation. Shown only for engines that support at least one of them. See <a href="reading-tools.html">art, music and translation</a>.</td></tr>
+          <tr><td>Game settings</td><td>Launch options, sandbox, update sources and old versions.</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="details">Editing details</h2>
+      <p>Under <strong>Overview</strong>, choose <strong>Edit details</strong> to change the title, developer, version, engine, game status, itch.io URL or Patreon URL. Choose <strong>Link VNDB</strong> (or <strong>Relink VNDB</strong>) to open <strong>Find on VNDB</strong> and match or change the VNDB entry. Your rating and private notes stay on your computer.</p>
+
+      <h2 id="options">Launch options</h2>
+      <p>Under <strong>Game settings → Options</strong>, you can configure how the game starts:</p>
+      <ul>
+        <li><strong>Sandbox</strong> and <strong>Block network</strong>, both on by default. The page lists what the game can and can’t reach on your system. No sandbox is a guarantee, so only open games you trust. See <a href="privacy.html#sandbox">the sandbox</a>.</li>
+        <li><strong>Open in a window</strong> for games that default to full screen (found under <strong>Ren’Py options</strong> for Ren’Py titles).</li>
+      </ul>
+
+      <h3 id="renpy-tweaks">Ren’Py options</h3>
+      <p>You can darken the text box, keep more dialogue history, show text instantly, skip unread text, speed up skipping, click through pauses or run without Steam.</p>
+      <p>VNCove adds a small helper script at launch and removes it when you turn these options off. The game’s own files stay intact. If the game starts behaving oddly, try turning off the last option you changed.</p>
+
+      <h2 id="protected">Protected archives</h2>
+      <p>Some developers encrypt or custom-pack game files. VNCove doesn’t decrypt or bypass them. Launching, saves, play time, journal notes and manual tracking still work, while automatic route scanning, cast, length, art and music need standard unencrypted builds.</p>

@@ -1,0 +1,60 @@
+.protection-panel {
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.protection-panel:not(.is-contained) {
+  background: color-mix(in srgb, var(--finished, #d4a373) 10%, var(--paper));
+  border-color: color-mix(in srgb, var(--finished, #d4a373) 35%, var(--line));
+}
+
+/* "Not sandboxed" and "Can't open sandboxed" read as more serious than a gap. */
+.protection-panel.is-off,
+.protection-panel.is-blocked {
+  background: color-mix(in srgb, var(--danger) 10%, var(--paper));
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--line));
+}
+
+.protection-summary {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+}
+
+.protection-copy-text {
+  margin: 0 0 6px;
+}
+
+.protection-summary svg {
+  flex-shrink: 0;
+}
+
+.protection-panel dl {
+  display: grid;
+  gap: 6px;
+  margin: var(--space-3) 0 0;
+}
+
+.protection-panel dl > div {
+  display: grid;
+  grid-template-columns: 9em 1fr;
+  gap: 8px;
+}
+
+.protection-panel dt {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.protection-panel dd {
+  margin: 0;
+}
+
+.protection-panel .is-open dd {
+  color: var(--ink);
+}

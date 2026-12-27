@@ -1,0 +1,45 @@
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    groups:
+      # Tauri npm packages must share a major.minor version with their Rust
+      # crates, or `tauri build` refuses to run. CI checks this, so
+      # merge this group only together with the cargo "tauri" group.
+      tauri:
+        patterns: ["@tauri-apps/*"]
+        update-types: ["minor", "patch"]
+      # Other minor and patch updates arrive as one PR. Majors stay separate.
+      npm-minor-patch:
+        patterns: ["*"]
+        exclude-patterns: ["@tauri-apps/*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "cargo"
+    directory: "/src-tauri"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    groups:
+      # See the npm "tauri" group: merge the two together.
+      tauri:
+        patterns: ["tauri", "tauri-*"]
+        update-types: ["minor", "patch"]
+      # Crates at 1.0 or later: minor and patch updates are compatible.
+      cargo-minor-patch:
+        patterns: ["*"]
+        exclude-patterns: ["tauri", "tauri-*", "rusqlite", "reqwest", "zip", "chrono", "rfd", "strsim", "num-traits"]
+        update-types: ["minor", "patch"]
+      # Crates still at 0.x: a minor bump can break the API, so group patches only.
+      cargo-pre-1-patch:
+        patterns: ["rusqlite", "reqwest", "zip", "chrono", "rfd", "strsim", "num-traits"]
+        update-types: ["patch"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 5

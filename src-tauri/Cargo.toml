@@ -1,0 +1,84 @@
+[package]
+name = "vncove"
+version = "0.9.0"
+description = "VNCove - A local-first visual novel library and launcher"
+authors = ["Josh and VNCove Contributors"]
+license = "PolyForm-Noncommercial-1.0.0"
+edition = "2021"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "tauri_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["unstable", "protocol-asset"] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+uuid = { version = "1.8.0", features = ["v4"] }
+tokio = { version = "1.37.0", features = ["full"] }
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "charset", "http2", "system-proxy", "json", "blocking", "form"] }
+walkdir = "3.0.0"
+chrono = { version = "0.4.38", features = ["serde"] }
+zip = "9.9"
+tauri-plugin-dialog = "2"
+rfd = { version = "0.18", default-features = false, features = ["gtk3", "common-controls-v6"] }
+strsim = "0.11"
+# Tauri uses it too. Finds Downloads and such under the names they have on this computer.
+dirs = "7"
+flate2 = "1"
+sha2 = "0.11"
+
+tempfile = "3"
+p256 = { version = "0.14.0", default-features = false, features = ["arithmetic", "alloc", "pkcs8", "getrandom"] }
+base64 = "0.22"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# The hostile test game opens sockets that reach IPv4 through IPv6, which std can't on Windows.
+[dev-dependencies]
+socket2 = "0.6"
+
+[target.'cfg(windows)'.dependencies]
+# The version Tauri uses, for the one interface that `windows-sys` doesn't have.
+windows = { version = "0.62", features = ["Win32_Media_Speech", "Win32_System_Com"] }
+windows-sys = { version = "0.61", features = [
+    "Wdk_System_SystemServices",
+    "Wdk_System_Threading",
+    "Win32_Foundation",
+    "Win32_Security_Authorization",
+    "Win32_Security_Isolation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
+    "Win32_System_JobObjects",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+] }
+
+# Has its own `main`, because a contained launch re-runs the current program as a supervisor.
+[[test]]
+name = "containment"
+harness = false
+
+# Unpacking and hashing are far too slow unoptimized, for both a dev build and the tests.
+[profile.dev.package]
+crc32fast = { opt-level = 3 }
+flate2 = { opt-level = 3 }
+"miniz_oxide@0.8.9" = { opt-level = 3 }
+"miniz_oxide@0.9.1" = { opt-level = 3 }
+sha2 = { opt-level = 3 }
+simd-adler32 = { opt-level = 3 }
+zip = { opt-level = 3 }
+zlib-rs = { opt-level = 3 }

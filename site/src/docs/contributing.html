@@ -1,0 +1,41 @@
+<!-- description: Build VNCove from source, report compatibility results and contribute code, documentation or engine adapters. -->
+      <p class="lead">Code, documentation, accessibility fixes and compatibility reports are welcome. You don’t need to share game files or saves to help.</p>
+
+      <h2 id="report">Report a game’s compatibility</h2>
+      <p>Open a short <a href="{{newIssue}}">compatibility issue</a> listing the engine, package type (folder, ZIP or <code>.app</code>), OS, and what worked (import, launch, Continue, backup and restore). Leave out personal paths and private titles.</p>
+
+      <h2 id="build">Build from source</h2>
+      <p>Prerequisites:</p>
+      <ul>
+        <li><strong>Node.js</strong> 22.22.2+ (22 line), 24.15.0+ (24 line), or 26+.</li>
+        <li><strong>Rust</strong> stable toolchain (<code>rustup update stable</code>).</li>
+        <li><strong>macOS:</strong> Xcode Command Line Tools (<code>xcode-select --install</code>). No paid Apple Developer account needed for local builds.</li>
+        <li><strong>Windows:</strong> Microsoft C++ Build Tools and WebView2.</li>
+        <li><strong>Linux:</strong> <code>libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev</code></li>
+      </ul>
+      <pre><code>git clone {{repo}}.git
+cd vncove
+npm ci
+npm run tauri dev               # run in development mode
+npx tauri build                 # build an installer for your OS</code></pre>
+      <p>Local builds aren’t quarantined, so macOS opens them without the Privacy &amp; Security prompt.</p>
+
+      <h2 id="code">Contribute code</h2>
+      <ol class="steps">
+        <li>Pick or open an <a href="{{issues}}">issue</a>. Keep one issue per branch and pull request.</li>
+        <li>Branch from an up-to-date <code>main</code> (for example <code>fix/123-duplicate-imports</code>).</li>
+        <li>Run the verification suite before opening a PR:
+          <pre><code>npm run test:verify</code></pre>
+          This runs TypeScript type-checking, frontend tests, Rust tests and Clippy.</li>
+        <li>Add a user-facing note under <code>[Unreleased]</code> in <code>CHANGELOG.md</code> and include <code>Fixes #123</code> in the PR.</li>
+      </ol>
+      <p>See <a href="{{repo}}/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> and <a href="{{repo}}/blob/main/AGENTS.md">AGENTS.md</a> for full conventions, including the custom SVG icon rule.</p>
+
+      <h2 id="engines">Add an engine</h2>
+      <p>Engine adapters live under <code>src-tauri/src/cores/</code> and implement the <code>EngineCore</code> trait. Capability flags default to off, so a new adapter can start with detection alone. Read the <a href="{{repo}}/blob/main/docs/ENGINE_MODULES.md">engine guide</a> and <a href="{{newIssue}}">propose the engine</a>. Use shareable test fixtures only, never extracted game files or personal saves.</p>
+
+      <h2 id="docs">Improve these docs</h2>
+      <p>Pages are static HTML built from <code>site/src/</code>. Edit a fragment, run <code>npm run site</code> to rebuild, and inspect <code>site/index.html</code> in a browser.</p>
+
+      <h2 id="license">Contributions and the license</h2>
+      <p>By contributing, you agree that your contribution is licensed under the <a href="license.html">PolyForm Noncommercial License 1.0.0</a>, and that the maintainer may also offer it under other terms, such as a commercial license.</p>

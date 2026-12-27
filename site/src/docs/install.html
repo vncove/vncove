@@ -1,0 +1,110 @@
+<!-- description: Download VNCove for macOS, Windows or Linux and open it for the first time, including unsigned beta launch steps. -->
+      <p class="lead">Download the public beta for macOS, Windows or Linux from the <a href="{{releases}}">Releases page</a>, then follow the steps for your system below.</p>
+      <p>Testing is still underway. Some features may not work on your system yet.</p>
+      <aside class="note"><strong>Unsigned beta downloads.</strong> These builds aren’t signed yet, so macOS and Windows warn you on the first launch. Download only from the official Releases page and check the file’s checksum if you can.</aside>
+
+      <h2 id="files">Which file to download</h2>
+      <table>
+        <thead><tr><th scope="col">System</th><th scope="col">File</th></tr></thead>
+        <tbody>
+          <tr><td>Mac with Apple silicon (M1 and later)</td><td><code>…_aarch64.dmg</code></td></tr>
+          <tr><td>Mac with an Intel processor</td><td><code>…_x64.dmg</code></td></tr>
+          <tr><td>Windows 10 or 11</td><td><code>…_x64-setup.exe</code></td></tr>
+          <tr><td>Debian, Ubuntu and related Linux systems</td><td><code>…_amd64.deb</code></td></tr>
+          <tr><td>Fedora and related Linux systems</td><td><code>….x86_64.rpm</code></td></tr>
+          <tr><td>Other Linux systems</td><td><a href="#source">Build from source</a></td></tr>
+        </tbody>
+      </table>
+      <p>On a Mac, VNCove needs macOS 14 Sonoma or later.</p>
+      <p>To check which Mac you have, open the Apple menu and choose <strong>About This Mac</strong>. “Chip” means Apple silicon; “Processor” means Intel. Windows and Linux builds are for 64-bit Intel and AMD PCs (no ARM build yet).</p>
+
+      <h3 id="checksum">Check the download (optional)</h3>
+      <p>If the release includes <code>SHA256SUMS.txt</code>, run the command for your system and compare the hash with the one listed for your file.</p>
+      <pre><code># macOS
+shasum -a 256 ~/Downloads/VNCove_*.dmg
+
+# Debian or Ubuntu
+sha256sum ~/Downloads/VNCove_*_amd64.deb
+
+# Fedora
+sha256sum ~/Downloads/VNCove-*.x86_64.rpm
+
+# Windows PowerShell
+Get-FileHash $HOME\Downloads\VNCove_*-setup.exe</code></pre>
+
+      <h2 id="macos">macOS</h2>
+      <p>If Safari asks to allow downloads from the page, choose <strong>Allow</strong>. Open the <code>.dmg</code> file and drag <strong>VNCove</strong> into <strong>Applications</strong>. You only need to approve each installed version once.</p>
+
+      <h3 id="macos-15">macOS 15 and later</h3>
+      <ol class="steps">
+        <li>Open VNCove from Applications. macOS shows <strong>“VNCove” Not Opened</strong>: “Apple could not verify “VNCove” is free of malware that may harm your Mac or compromise your privacy.” Choose <strong>Done</strong>, not Move to Trash.</li>
+        <li>Open <strong>System Settings → Privacy &amp; Security</strong>. Under Security, next to <strong>“VNCove” was blocked to protect your Mac</strong>, choose <strong>Open Anyway</strong>.</li>
+        <li>macOS asks <strong>Open “VNCove”?</strong> Choose <strong>Open Anyway</strong> again, not Move to Trash.</li>
+        <li>Enter an administrator password or use Touch ID. If VNCove doesn’t open automatically, open it from Applications.</li>
+      </ol>
+
+      <h3 id="macos-14">macOS 14</h3>
+      <ol class="steps">
+        <li>Open VNCove from Applications. macOS says <strong>“VNCove” can’t be opened because Apple cannot check it for malicious software</strong>. Ignore the note about updating and choose <strong>OK</strong>.</li>
+        <li>Open <strong>System Settings → Privacy &amp; Security</strong>. Under Security, next to <strong>“VNCove” was blocked from use</strong>, choose <strong>Open Anyway</strong>.</li>
+        <li>Enter an administrator password and choose <strong>Modify Settings</strong>.</li>
+        <li>When the dialog returns with an <strong>Open</strong> button, choose <strong>Open</strong>.</li>
+      </ol>
+      <p>Shortcut on macOS 14: after step 1, Control-click VNCove in Applications, choose <strong>Open</strong>, then choose <strong>Open</strong> again.</p>
+
+      <details>
+        <summary>macOS says VNCove “is damaged and can’t be opened”</summary>
+        <p>That isn’t the normal unsigned-app warning. Delete the file, download it again from the official Releases page and <a href="#checksum">check its checksum</a>. If it still happens, <a href="{{newIssue}}">report it</a> with your macOS version and Mac model.</p>
+      </details>
+
+      <h2 id="windows">Windows</h2>
+      <ol class="steps">
+        <li>Run the <code>-setup.exe</code> installer.</li>
+        <li>If Microsoft Defender SmartScreen shows “Windows protected your PC”, choose <strong>More info</strong>, verify the file name is VNCove’s, then choose <strong>Run anyway</strong>.</li>
+        <li>Finish the installer and open VNCove from the Start menu.</li>
+      </ol>
+      <details>
+        <summary>Microsoft Defender says the installer contains a threat</summary>
+        <p>Defender sometimes flags new unsigned installers, and a real threat looks identical. Don’t turn Defender off or allow the file. Instead:</p>
+        <ul>
+          <li>Check that the file came from the official Releases page and <a href="#checksum">verify its checksum</a>. Delete it if it doesn’t match.</li>
+          <li>If it matches, update definitions in <strong>Windows Security → Virus &amp; threat protection → Protection updates</strong> and download the file again.</li>
+          <li>If Defender still blocks it, leave it blocked and <a href="{{newIssue}}">report it</a> with the threat name and VNCove version.</li>
+        </ul>
+      </details>
+      <p>VNCove uses Microsoft Edge WebView2, built into Windows 11 and current Windows 10. The installer downloads it if missing.</p>
+
+      <h2 id="linux">Linux</h2>
+      <p>Install the <code>.deb</code> package with your software installer or from a terminal:</p>
+      <pre><code>sudo apt install ./VNCove_*_amd64.deb</code></pre>
+      <p>On Fedora and related systems, install the <code>.rpm</code> package:</p>
+      <pre><code>sudo dnf install ./VNCove-*.x86_64.rpm</code></pre>
+      <p>Both packages pull in VNCove’s dependencies. Fedora may warn that the package isn’t signed, which is expected for this beta. VNCove needs WebKitGTK 4.1 and glibc 2.34 or newer (included in Ubuntu 22.04, Debian 12, Fedora and later).</p>
+      <h3 id="linux-sandbox">Sandbox on Linux</h3>
+      <p>The sandbox uses Bubblewrap. The <code>.deb</code> and <code>.rpm</code> packages install it automatically. If you built from source, install it yourself:</p>
+      <pre><code># Debian and Ubuntu
+sudo apt install bubblewrap
+
+# Fedora
+sudo dnf install bubblewrap</code></pre>
+      <p>Ubuntu 23.10 and later restrict unprivileged sandboxes by default. If VNCove warns about this, allow it for Bubblewrap only:</p>
+      <pre><code>sudo apt install apparmor-profiles
+sudo ln -s /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
+sudo systemctl reload apparmor</code></pre>
+
+      <h2 id="first-launch">First launch</h2>
+      <p>The setup tour asks where to keep your library and shows where games store saves. You can change these later in <a href="settings.html">Settings</a>, or reopen the tour with <strong>Relaunch Setup Tour</strong>. Next, <a href="first-library.html">import your first game</a>.</p>
+
+      <h2 id="updating">Updating and uninstalling</h2>
+      <p>Install the newer release over the old one to update. Your library, journal and backups stay intact.</p>
+      <p>To uninstall:</p>
+      <ul>
+        <li><strong>macOS:</strong> move VNCove from Applications to the Trash.</li>
+        <li><strong>Windows:</strong> open <strong>Settings → Apps</strong> and uninstall VNCove. Leave <strong>Delete the application data</strong> unchecked to keep your library. Checking it permanently deletes VNCove’s data folder, including your library, journal, backups, sandboxed saves and any games stored there.</li>
+        <li><strong>Ubuntu and Debian:</strong> <code>sudo apt remove vn-cove</code></li>
+        <li><strong>Fedora:</strong> <code>sudo dnf remove vn-cove</code></li>
+      </ul>
+      <p>Uninstalling keeps your library data and backups unless you delete them. See <a href="privacy.html#where">where VNCove stores data</a> if you want to remove them manually.</p>
+
+      <h2 id="source">Build from source instead</h2>
+      <p>Building locally avoids the unsigned-download warnings. See <a href="contributing.html#build">build from source</a>.</p>

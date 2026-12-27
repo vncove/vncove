@@ -1,0 +1,86 @@
+.reports-link {
+  padding: 2px 0;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.what-is-sent p {
+  margin: 8px 0 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.setup-reports {
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.setup-reports legend {
+  padding: 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Not a grid with a gap: Safari 17.0 squeezes a legend in one to a letter's width. */
+.setup-reports > label,
+.setup-reports > div {
+  margin-top: 10px;
+}
+
+.setup-reports > p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.reports-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.reports-messages {
+  max-height: 20rem;
+  margin: 12px 0 0;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--wall);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.report-problem.modal-content {
+  width: min(100%, 620px);
+  max-height: 100%;
+}
+
+.report-problem textarea {
+  width: 100%;
+  min-height: 15rem;
+  margin: 6px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--wall);
+  color: var(--ink);
+  font: 13px/1.5 var(--font-mono, monospace);
+  resize: vertical;
+}
+
+.report-problem p {
+  margin: 0 0 12px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.5;
+}

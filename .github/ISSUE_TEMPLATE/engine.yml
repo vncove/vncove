@@ -1,0 +1,27 @@
+name: Engine support
+description: Propose a new adapter or extend an existing engine
+title: "[Engine] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: Never upload games, saves, private logs or proprietary SDKs. Use synthetic examples and redact local paths.
+  - type: input
+    id: target
+    attributes:
+      label: Engine, version and operating system
+      placeholder: "Godot 4.x, Linux x86_64"
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: What should work?
+      description: Describe the current result and the first improvement you want (detection, import, launch, resume, backups or another reader feature).
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: How could a contributor verify it?
+      description: Describe a synthetic folder layout, official runtime documentation or a redistributable sample. Explain how to distinguish title-specific saves from shared files if relevant.

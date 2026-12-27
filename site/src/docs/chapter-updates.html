@@ -1,0 +1,32 @@
+<!-- description: Save a game's release page in VNCove, check for new chapters and back up your saves before updating. -->
+      <p class="lead">If you follow several games that come out one chapter at a time, save their release pages in VNCove. You can then check them all at once.</p>
+
+      <h2 id="source">1. Add the release page</h2>
+      <ol class="steps">
+        <li>Open the game’s page and go to <strong>Game settings</strong>.</li>
+        <li>Under <strong>Sources</strong>, paste the address of the game’s itch.io page or GitHub repository and choose <strong>Add</strong>.</li>
+        <li>For other sites, choose <strong>Check for updates</strong> beside the link. The page needs to show a version number.</li>
+        <li>Check that <strong>Overview → Edit details → Version</strong> matches the version you have installed.</li>
+      </ol>
+      <aside class="warning">Use the public page address, not a download link that contains a key, token or password.</aside>
+
+      <h2 id="check">2. Check for updates</h2>
+      <p>In the library, choose <strong>Check library for updates</strong>. VNCove checks the release pages you’ve enabled and marks newer releases as <strong>Update available</strong>. If a page can’t be read, it says why.</p>
+      <p>Automatic checks are off by default. To run them while VNCove is open, go to <a href="settings.html">Settings</a> and turn on <strong>Update checks → Check for updates automatically</strong>.</p>
+
+      <h2 id="install">3. Install the update</h2>
+      <ol class="steps">
+        <li><a href="backup-before-a-choice.html#backup">Back up your latest save</a> before updating.</li>
+        <li>On the game page, look under <strong>Update available</strong>.
+          <ul>
+            <li><strong>Download &amp; install…</strong> opens the release page in your browser. Download the update, return to VNCove and choose <strong>I’ve downloaded it. Choose file…</strong></li>
+            <li>If you see <strong>Install build…</strong>, download the update from the developer first, then choose that button.</li>
+          </ul></li>
+        <li>Select <strong>Choose folder or ZIP…</strong> and pick the new version.</li>
+        <li>Check <strong>Keep previous version on disk</strong> if you want to roll back later, then choose <strong>Install update</strong>.</li>
+      </ol>
+      <p>If you don’t keep the previous version, VNCove backs up any files from it that aren’t in the new build. Those show up in <a href="save-manager.html">Save Manager</a> under <strong>Old files</strong>, where you can choose <strong>Restore file</strong> if a save goes missing.</p>
+      <p>Set a per-game default for keeping old versions under <strong>Game settings → Old versions</strong>.</p>
+
+      <h2 id="status">Game status</h2>
+      <p>Under <strong>Overview → Edit details</strong> (or during import), set <strong>Game status</strong> to <strong>In development</strong>, <strong>Story complete</strong> or <strong>No longer updated</strong>, then filter your library by status.</p>

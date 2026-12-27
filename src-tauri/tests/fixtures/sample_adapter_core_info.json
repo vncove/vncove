@@ -1,0 +1,20 @@
+{
+  "id": "other",
+  "label": "Sample Engine",
+  "capabilities": {
+    "saves_supported": false,
+    "continue_supported": false,
+    "load_slot_supported": false,
+    "runtime_pin": false,
+    "a11y_tts": false,
+    "override_annoyances": false,
+    "progress_dialogue": false,
+    "progress_manual": true,
+    "host_runtime_match": false,
+    "translate_batch": false,
+    "fonts_layer": false,
+    "art_gallery": false,
+    "music_extractor": true,
+    "character_scan": false
+  }
+}

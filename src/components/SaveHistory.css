@@ -1,0 +1,64 @@
+.history-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  color: var(--ink-soft);
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+.history-bar > span,
+.history-bar > h2 {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.history-dialog {
+  margin: auto;
+  padding: 22px;
+  width: min(780px, 94%);
+  max-height: 85%;
+  overflow: auto;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-soft);
+}
+/* Stays in view in a long history. It covers the padding of the dialog. */
+.history-dialog > .history-head {
+  position: sticky;
+  top: -22px;
+  z-index: 1;
+  margin: -22px -22px 0;
+  padding: 22px 22px 10px;
+  background: var(--paper);
+}
+.history-question {
+  scroll-margin: 84px 0 12px;
+}
+.history-dialog::backdrop {
+  background: rgba(20, 18, 24, 0.45);
+}
+.history-dialog p {
+  margin: 12px 0;
+  line-height: 1.5;
+}
+.history-dialog details {
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin: 8px 0;
+  padding: 0 12px;
+}
+.history-dialog summary {
+  cursor: pointer;
+  padding: 14px 0;
+  font-weight: 600;
+}
+.history-dialog button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.history-bar [role='alert'] {
+  color: var(--danger);
+}

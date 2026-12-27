@@ -1,0 +1,107 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "VNCove",
+  "version": "0.9.0",
+  "identifier": "com.vncove.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "npm run build && node scripts/generate-notices.mjs --desktop",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "VNCove",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 900,
+        "minHeight": 600
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' ipc: http://ipc.localhost; script-src 'self'; img-src 'self' asset: http://asset.localhost https://asset.localhost data: blob: https://t.vndb.org; media-src 'self' asset: http://asset.localhost https://asset.localhost blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://api.vndb.org",
+      "devCsp": "default-src 'self' ipc: http://ipc.localhost; script-src 'self' 'unsafe-inline' 'unsafe-eval'; img-src 'self' asset: http://asset.localhost https://asset.localhost data: blob: https://t.vndb.org; media-src 'self' asset: http://asset.localhost https://asset.localhost blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://api.vndb.org ws://127.0.0.1:1420 ws://localhost:1420",
+      "assetProtocol": {
+        "enable": true,
+        "scope": [
+          "$APPDATA/**"
+        ]
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "dmg", "nsis", "deb", "rpm"],
+    "category": "Entertainment",
+    "publisher": "VNCove Contributors",
+    "shortDescription": "Local-first visual novel library and launcher",
+    "longDescription": "VNCove is a local-first visual novel library and launcher for macOS, Windows, and Linux.",
+    "copyright": "Copyright \u00a9 2026 Josh and VNCove Contributors",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "14.0",
+      "signingIdentity": "-",
+      "hardenedRuntime": false
+    },
+    "windows": {
+      "nsis": {
+        "compression": "zlib"
+      }
+    },
+    "linux": {
+      "deb": {
+        "depends": [
+          "bubblewrap",
+          "procps",
+          "xdg-utils",
+          "libc6 (>= 2.34)",
+          "libcairo-gobject2",
+          "libcairo2",
+          "libdbus-1-3",
+          "libgcc-s1",
+          "libgdk-pixbuf-2.0-0",
+          "libglib2.0-0",
+          "libgstreamer1.0-0",
+          "libjavascriptcoregtk-4.1-0",
+          "libpango-1.0-0",
+          "libsoup-3.0-0",
+          "libssl3"
+        ],
+        "desktopTemplate": "linux/vncove.desktop"
+      },
+      "rpm": {
+        "depends": [
+          "bubblewrap",
+          "/usr/bin/pgrep",
+          "/usr/bin/ps",
+          "/usr/bin/xdg-open",
+          "libc.so.6(GLIBC_2.34)(64bit)",
+          "libcairo-gobject.so.2()(64bit)",
+          "libcairo.so.2()(64bit)",
+          "libcrypto.so.3()(64bit)",
+          "libdbus-1.so.3()(64bit)",
+          "libgcc_s.so.1()(64bit)",
+          "libgdk-3.so.0()(64bit)",
+          "libgdk_pixbuf-2.0.so.0()(64bit)",
+          "libgio-2.0.so.0()(64bit)",
+          "libglib-2.0.so.0()(64bit)",
+          "libgobject-2.0.so.0()(64bit)",
+          "libgstbase-1.0.so.0()(64bit)",
+          "libgstreamer-1.0.so.0()(64bit)",
+          "libjavascriptcoregtk-4.1.so.0()(64bit)",
+          "libpango-1.0.so.0()(64bit)",
+          "libsoup-3.0.so.0()(64bit)",
+          "libssl.so.3()(64bit)"
+        ],
+        "desktopTemplate": "linux/vncove.desktop"
+      }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+<!-- description: Browse a visual novel's art in the Art Shelf, play its soundtrack in the Music Shelf, change its font or install a translation pack with VNCove. -->
+      <p class="lead">For supported engines (mainly Ren’Py right now), the <strong>Reading Tools</strong> tab on the game page opens tools that work directly with the game’s files.</p>
+      <aside class="note">These tools require standard, unencrypted game files. VNCove doesn’t decrypt protected archives. Game art, music and scripts belong to their creators.</aside>
+
+      <h2 id="art">Art Shelf</h2>
+      <p>Collects the game’s backgrounds, CGs and character art, including images inside Ren’Py <code>.rpa</code> archives.</p>
+      <ul>
+        <li>Filter by category, cast member or folder, and switch sort order.</li>
+        <li>Layered character sprites are assembled into complete images.</li>
+        <li>Mark favorites and open any image full size in the lightbox (use arrow keys to step through images).</li>
+      </ul>
+      <aside class="warning">Art Shelf can show art from routes and endings you haven’t reached yet.</aside>
+
+      <h2 id="music">Music Shelf</h2>
+      <p>Lists the game’s soundtrack files and plays them inside VNCove. For engines without music extraction, it says so instead of showing an empty list.</p>
+
+      <h2 id="fonts">Fonts</h2>
+      <p>Override a Ren’Py game’s dialogue font with a built-in option (such as Book serif or OpenDyslexic) or your own font file. VNCove copies the font and a small helper script into the game folder and removes both when you turn it off.</p>
+
+      <h2 id="translate">Translation</h2>
+      <p>Available on macOS. Pick source and target languages, let VNCove scan and translate the scripts, review the result and install it alongside the original files without editing them.</p>
+      <p>On-device translation uses Apple Translate and requires macOS 15 or later, Xcode Command Line Tools and the relevant language packs. The scanner only reads separate <code>.rpy</code> script files; many released games pack scripts into <code>.rpa</code> archives or ship compiled <code>.rpyc</code> files only, which yield no scanned lines. You can still import an existing <code>.json</code> translation file in any of those cases.</p>
+      <p>The scanner also misses some dialogue forms, including single- or triple-quoted text, multiline dialogue and <code>extend</code> statements; those lines stay in the original language.</p>
+      <p>VNCove doesn’t validate imported translation maps against a game, so a mismatched map may do nothing or cause an error. Turning the pack off reverts it. Machine translation often misses jokes, names and tone.</p>

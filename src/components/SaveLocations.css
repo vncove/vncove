@@ -1,0 +1,38 @@
+.setup-saves-table {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.setup-save-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  background: var(--paper, #f3f1eb);
+  border: 1px solid var(--line, rgba(22, 25, 31, 0.08));
+  border-radius: var(--radius-sm, 6px);
+}
+
+.setup-save-engine {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--ink, #16191f);
+  min-width: 90px;
+}
+
+.setup-save-loc {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: var(--ink-soft, #3d4450);
+  word-break: break-all;
+  flex: 1;
+  text-align: right;
+}
+
+.setup-saves-table h4 {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+}

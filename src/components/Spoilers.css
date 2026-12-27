@@ -1,0 +1,21 @@
+.spoiler-prefs { min-width: 0; border: 0; padding: 0; margin: 0; color: var(--ink); text-align: left; }
+.spoiler-prefs legend { font-size: 1.05rem; font-weight: 650; }
+.spoiler-prefs p { color: var(--ink-soft); line-height: 1.5; margin: 6px 0 12px; }
+.spoiler-levels, .spoiler-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr)); gap: 6px 14px; margin-bottom: 10px; }
+.spoiler-prefs label { display: flex; gap: 9px; align-items: center; cursor: pointer; padding: 6px 0; }
+.spoiler-prefs input { accent-color: var(--accent); width: 16px; height: 16px; flex-shrink: 0; }
+.spoiler-reveal { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 12px; color: var(--ink-soft); font-size: .85rem; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; margin: 8px 0; }
+.spoiler-reveal button { margin-left: auto; }
+
+.spoiler-levels label {
+  align-items: flex-start;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+}
+.spoiler-levels label:has(:checked) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.spoiler-levels small { display: block; margin-top: 4px; color: var(--ink-soft); line-height: 1.4; }
+.spoiler-prefs summary { cursor: pointer; font-weight: 600; padding: 8px 0; }

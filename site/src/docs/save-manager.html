@@ -1,0 +1,29 @@
+<!-- description: Use VNCove's Save Manager to browse, back up, restore, compare, export and import a game's saves. -->
+      <p class="lead">Save Manager lists the save slots VNCove finds for a game and manages backups. Open it from the <strong>Saves</strong> button on the game page.</p>
+      <aside class="warning"><strong>Close the game first.</strong> Games can overwrite saves while running. Back up and restore only while closed, and keep your own copy of the save folder until you’ve tested a restore with that game.</aside>
+
+      <h2 id="find">How VNCove finds saves</h2>
+      <p>Each engine adapter checks where that engine normally saves, such as Ren’Py’s per-game folder, Unity’s <code>persistentDataPath</code> or Godot’s <code>user://</code> folder, along with folders inside the game and its sandbox. VNCove lists slots only when it can confirm they belong to that game, so other games’ saves aren’t touched. See <a href="engines.html">engine compatibility</a> for details.</p>
+      <p>While a game’s sandbox is on, VNCove skips system save folders, so saves made outside VNCove before importing won’t show up here. Those saves remain untouched.</p>
+
+      <h2 id="browse">Browsing slots</h2>
+      <ul>
+        <li>Switch between <strong>List</strong> and <strong>Grid</strong> views. Ren’Py saves show their screenshot.</li>
+        <li>Filter by type: <strong>Manual</strong>, <strong>Auto</strong>, <strong>Quick</strong>, <strong>Backups</strong>, <strong>Old files</strong> and <strong>Persistent</strong>.</li>
+        <li>Sort by newest, oldest, name or play time, and search by slot or name.</li>
+        <li>Choose <strong>Refresh</strong> after playing to pick up new saves.</li>
+      </ul>
+
+      <h2 id="backup">Backup and restore</h2>
+      <p><strong>Back up</strong> copies a slot into VNCove’s own storage. To <a href="backup-before-a-choice.html#restore">restore a slot</a>, choose <strong>Restore backup</strong>, then <strong>Restore</strong>. This replaces any save in that slot.</p>
+      <p>For Ren’Py games, choose <strong>History</strong> to find earlier autosaves or missing slots. You can pin a session to find it again later. These copies stay on this computer.</p>
+
+      <h2 id="export">Export and import progress</h2>
+      <p><strong>Export progress…</strong> packs the saves and backups VNCove finds for a game into a single ZIP. Unknown file types in unknown folders aren’t included, and neither are most <strong>Old files</strong> from updates. For games running from a private copy (such as Doki Doki Literature Club), the ZIP includes saves but not changes the game made to its own files.</p>
+      <p><strong>Import progress…</strong> adds slots from a progress ZIP as restorable backups without overwriting active saves. Use it to <a href="move-computers.html">move to another computer</a> or archive your saves.</p>
+
+      <h2 id="compare">Compare &amp; sync</h2>
+      <p><strong>Compare &amp; sync</strong> puts your local saves side by side with a sync folder or Spark’s iCloud Drive folder and pairs matching slots. This option appears for Ren’Py games on macOS once you enable <strong>Cloud save sync</strong> in <a href="settings.html">Settings</a>. VNCove flags identical files and separates game-wide data (such as unlocked galleries) from numbered slots. See <a href="spark-sync.html">Spark save sync</a>.</p>
+
+      <h2 id="more">More actions</h2>
+      <p><strong>Export progress…</strong> and <strong>Import progress…</strong> are in the <strong>More</strong> menu. In-app Help lists where each engine stores saves.</p>

@@ -1,0 +1,69 @@
+.book-skel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: fade-up 400ms var(--ease) both;
+}
+
+.book-skel-cover {
+  aspect-ratio: 3 / 4;
+  border-radius: 4px 6px 6px 4px;
+  background: linear-gradient(
+    110deg,
+    var(--paper) 0%,
+    var(--paper-raised) 40%,
+    var(--paper) 80%
+  );
+  background-size: 200% 100%;
+  animation: skel-shimmer 1.2s ease-in-out infinite;
+  box-shadow: var(--shadow-soft);
+}
+
+.book-skel-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 2px;
+}
+
+.book-skel-line {
+  display: block;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--line-strong);
+  width: 88%;
+}
+
+.book-skel-line.short {
+  width: 48%;
+}
+
+.book-skel-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+}
+
+.book-skel-row .book-skel-cover {
+  width: 44px;
+  height: 66px;
+  aspect-ratio: auto;
+  flex-shrink: 0;
+}
+
+.book-skel-row .book-skel-lines {
+  flex: 1;
+}
+
+@keyframes skel-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}

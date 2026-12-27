@@ -1,0 +1,42 @@
+<!-- description: Which visual novel engines VNCove supports, and what works for each. -->
+      <p class="lead">Ren’Py has the fullest support. VNCove detects the engine when you import a game and shows the tools available for it.</p>
+
+      <h2 id="summary">Support at a glance</h2>
+      <table class="comparison engines">
+        <thead><tr><th scope="col">Engine</th><th scope="col">Import</th><th scope="col">Launch</th><th scope="col">Saves</th><th scope="col">Reading tools</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Ren’Py</th><td data-label="Import">Yes</td><td data-label="Launch">Native, or through a Ren’Py SDK</td><td data-label="Saves">Yes, with Continue</td><td data-label="Reading tools">Routes, cast, length, art, music, fonts, translation (macOS)</td></tr>
+          <tr><th scope="row">Unity</th><td data-label="Import">Yes</td><td data-label="Launch">Native builds</td><td data-label="Saves">May find saves in standard Unity folders</td><td data-label="Reading tools">No</td></tr>
+          <tr><th scope="row">Godot</th><td data-label="Import">Yes</td><td data-label="Launch">Native builds and shell launchers</td><td data-label="Saves">Standard Godot folders</td><td data-label="Reading tools">No</td></tr>
+          <tr><th scope="row">RPG Maker MV and MZ</th><td data-label="Import">Yes</td><td data-label="Launch">May work for native builds (on macOS only with sandbox off); not browser exports</td><td data-label="Saves">May find saves in standard folders</td><td data-label="Reading tools">No</td></tr>
+          <tr><th scope="row">TyranoScript</th><td data-label="Import">Yes</td><td data-label="Launch">May work, not browser exports</td><td data-label="Saves">No</td><td data-label="Reading tools">No</td></tr>
+          <tr><th scope="row">KiriKiri</th><td data-label="Import">Yes</td><td data-label="Launch">May work with a Windows runtime</td><td data-label="Saves">No</td><td data-label="Reading tools">No</td></tr>
+          <tr><th scope="row">Other games</th><td data-label="Import">Yes</td><td data-label="Launch">Through the game’s executable</td><td data-label="Saves">No</td><td data-label="Reading tools">No</td></tr>
+        </tbody>
+      </table>
+      <p>Testing is still underway across platforms. Some games won’t launch or won’t show their saves, especially on other engines.</p>
+      <p>Windows builds of any engine may run on macOS and Linux through Wine or CrossOver if installed, only with that title’s sandbox off. No sandbox is a guarantee; see the <a href="{{repo}}/blob/main/docs/THREAT_MODEL.md">threat model</a> for what VNCove blocks. On macOS, VNCove asks once before opening an unverified download and restores missing execute permissions.</p>
+      <p>Known import gaps:</p>
+      <ul>
+        <li><strong>Ren’Py games with a renamed <code>game</code> folder:</strong> VNCove can launch them, but may not detect them as Ren’Py. Saves inside that folder, Spark sync, fonts, tweaks, translation and some art won’t fully work.</li>
+        <li><strong>RPG Maker MV batch import:</strong> selecting an MV game’s own folder in batch import grabs its inner <code>www</code> folder and misses the executable. Use <strong>Add title</strong> for that game, or batch import its parent folder instead.</li>
+        <li><strong>Older RPG Maker titles:</strong> VNCove doesn’t read the title from <code>.ini</code> files, so check the name during import.</li>
+        <li><strong>Unrecognized engines:</strong> if a game’s executable sits beside a single subfolder, VNCove can pick the subfolder and miss the executable.</li>
+      </ul>
+      <p>If a game doesn’t work as expected, a <a href="{{newIssue}}">compatibility report</a> with the engine, package type and OS helps. You don’t need to share the game.</p>
+
+      <h2 id="own-files">Games that change their own files</h2>
+      <p>Some Ren’Py games, such as Doki Doki Literature Club, change their own character files as part of the story. On the first sandboxed launch, VNCove makes a private copy and runs the game from there. The installed game stays read-only.</p>
+      <ul>
+        <li><strong>Which games get a copy.</strong> Ren’Py games with a <code>characters</code> folder containing <code>.chr</code> files.</li>
+        <li><strong>Other games that write to their own folder.</strong> Ren’Py, Godot, Unity and newer RPG Maker games can’t write to their install folder in the sandbox, so one that needs to must run with the sandbox off. Older RPG Maker, KiriKiri, TyranoScript and unrecognized games already have write access to their own folder since they store saves there.</li>
+        <li><strong>Viewing or editing the files.</strong> If the story asks you to inspect or edit files, choose <strong>Show its files</strong> under <strong>Private copy</strong> on the game page.</li>
+        <li><strong>What persists.</strong> Changes to data files (text, images, character files and saves) persist between launches. VNCove restores scripts and executables before every launch.</li>
+        <li><strong>Starting over.</strong> <strong>Reset the copy</strong> restores the files to their installed state while keeping your saves and backing up the prior files in Save history (if the changes are too large to back up, VNCove asks again).</li>
+        <li><strong>Moving computers.</strong> <strong>Export progress…</strong> doesn’t include changes to private-copy files.</li>
+        <li><strong>Disk space.</strong> On file systems without copy-on-write cloning, the copy uses as much disk space as the game.</li>
+      </ul>
+      <p>With the sandbox off, the game runs directly from its installed folder and edits those files instead.</p>
+
+      <h2 id="planned">Planned</h2>
+      <p>Broader RPG Maker, TyranoScript and KiriKiri support, plus reading tools for Unity and Godot, are on the roadmap. Developers can <a href="contributing.html#engines">add an engine adapter</a>.</p>

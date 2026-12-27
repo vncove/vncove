@@ -1,0 +1,24 @@
+# Credits and third-party notices
+
+VNCove is built by Josh and contributors under the [PolyForm Noncommercial License 1.0.0](LICENSE). Thank you to the Tauri, React, Rust and SQLite communities and the authors of the Figtree and Fraunces fonts. The fonts are distributed under OFL 1.1. Most interface icons come from [Feather](https://github.com/feathericons/feather) (MIT, © 2013-2023 Cole Bemis). The copy and shield-check icons come from [Lucide](https://github.com/lucide-icons/lucide) (ISC), and the gamepad, warning, scale and lightbulb icons reuse some Lucide shapes. [Their notices](scripts/licenses/icons.txt) ship with the app. The desktop build includes an offline dependency index in Help with notices and versioned source locations.
+
+Ren’Py is an independent engine; SDKs are registered locally or downloaded separately. [VNDB](https://vndb.org) provides optional metadata: its data is under the [Open Database License](https://vndb.org/d17#4), its images and descriptions may have their own rights, and its API is free for noncommercial use. Spark, iCloud, itch.io, GitHub and Steam belong to their respective owners. Compatibility does not imply sponsorship. Games, text, images and music are not licensed by VNCove’s license. Use only material you have permission to use; permission to play a title does not necessarily include permission to publish its media or translations.
+
+## Notice review
+
+Some crates are published without their license files. `scripts/generate-notices.mjs` adds each text from `scripts/licenses/`, tied to the upstream commit the crate was published from, so an upgrade fails the build until the text is checked again. A package with no license text at all fails the build too. The [release checks](docs/RELEASING.md#license-notices) say how the list is reviewed.
+
+- `alloc-stdlib` 0.3.0 omits the [parent project BSD notice](https://github.com/dropbox/rust-alloc-no-stdlib/blob/0a81fd6928ea3b33c8cd484aa4575d50ffb98012/LICENSE); the locked `alloc-no-stdlib` notice is byte-identical. `selectors` 0.41.0 declares MPL 2.0 and shares the standard MPL text included with `cssparser`. Recheck these mappings when updating either crate.
+- `@tauri-apps/plugin-dialog` and `@tauri-apps/plugin-opener` publish only an SPDX summary. The notices add the MIT text from their [repository](https://github.com/tauri-apps/plugins-workspace).
+- `dlopen2` (Linux) and `webview2-com` (Windows) use their repositories' MIT files.
+- The Windows app links Microsoft's WebView2 loader, which needs Microsoft's own notice. It is included for SDK 1.0.3800.47. Recheck it when `webview2-com-sys` changes.
+- The macOS `objc2` family. The project [added license files](https://github.com/madsmtm/objc2/commit/ee9a7ada2131f5944b8750428e265c15632f2a19) on 18 March 2026, after the versions VNCove uses were published. The notices carry Mads Marquart's MIT notice from that commit and Steven Sheldon's MIT notice from [rust-objc](https://github.com/SSheldon/rust-objc/blob/master/LICENSE.txt), whose code several of these crates grew out of. VNCove uses the MIT license for every crate in the family, including those also offered under Zlib or Apache 2.0. VNCove's own credit, not an upstream notice: these crates are also the work of the objc2 contributors ([history](https://github.com/madsmtm/objc2/commits/main/)).
+- The Windows installer carries code from NSIS and Tauri's NSIS plugin. Their license texts and source addresses are in the Windows app, for NSIS 3.13 and nsis_tauri_utils 0.6.1, the versions Tauri CLI 2.13.1 downloads. Check them again when the Tauri CLI changes. The installer uses NSIS's zlib compression, so it carries no code from NSIS's bzip2 and LZMA modules, which have other licenses.
+- Crates that carry other people's code keep its license in a subfolder; the generator includes those too.
+- The Rust standard library is linked into every build. Its notices come from the toolchain that built the app.
+
+## Apple's SDKs
+
+The `objc2` crates are generated from the headers in Apple's SDKs. VNCove's source names them as dependencies and contains neither those crates nor any file from an Apple SDK. The macOS app holds no SDK file and links Apple's frameworks dynamically from the copy of macOS it runs on.
+
+The [Xcode and Apple SDKs Agreement](https://www.apple.com/legal/sla/docs/xcode.pdf) allows macOS applications built with the SDK to be distributed without a separate agreement if they follow its terms (sections 2.2.A and 2.4), and forbids redistributing Apple's software or making derivative works of it (section 2.7). It's unclear whether the generated bindings themselves may be published. The objc2 project says it cannot answer that, and that the generated code is inlined so that little more than the links to Apple's functions reaches a built app. VNCove publishes neither the bindings nor SDK files. This has not been reviewed by a lawyer.

@@ -1,0 +1,69 @@
+# Changelog
+
+All notable changes to **VNCove** are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+## [0.9.0] - 2026-12-26
+
+The first public version, a public beta.
+
+### Library
+
+- Import game folders and ZIPs, one at a time or in bulk. Ren’Py is the main focus, and other engines vary by game and system.
+- A journal for reading time, notes and routes.
+- Characters, art and music for supported games, with spoiler controls.
+- Covers and descriptions from VNDB. Batch import fetches them unless you untick it.
+- Update checks on the release pages you save, and installing the update you download.
+
+### Saves
+
+- Find, back up and restore saves, with a save history for Ren’Py. Export your progress to move it to another computer.
+- On a Mac, sync Ren’Py saves with a folder you choose, or with Spark on iOS through iCloud Drive (preview).
+
+### Sandbox
+
+- Titles run in a sandbox that blocks the game’s own network connections on macOS, Windows and Linux. VNCove asks before a first launch and again when files change.
+
+### Ren’Py
+
+- Many Windows-only games run on a Mac without Wine, using a Ren’Py 7 or 8 SDK.
+- Games that change their own character files, such as Doki Doki Literature Club, run from a private copy. The installed game stays as it is, and **Reset the copy** starts the copy over.
+- Change fonts, and on a Mac install translation packs. Machine translation needs macOS 15 or later, Xcode Command Line Tools and separate `.rpy` script files, which many released games don’t have.
+
+### Privacy and feedback
+
+- Crash reports and usage counts stay off unless you turn them on, during setup or in Settings under Privacy. They never hold titles, file names, saves or notes, and you can see the last messages sent and ask for everything to be deleted. [What they hold](PRIVACY.md#crash-reports-and-usage-counts).
+- **Report a problem** drafts a bug report for you to read and post. VNCove also offers it after an unexpected close.
+
+### Known limits
+
+#### Sandbox
+
+- No sandbox is a guarantee.
+- Wine and CrossOver games, RPG Maker MV and MZ games for Mac, and some other games that write to their own folder open only with the sandbox off.
+- On macOS, a game can ask the system to open a web page or another app outside the sandbox, and so send data out with the network off.
+- On Windows and Linux a game can read or change your clipboard. Where X11 is in use on Linux, it can also watch and type into other windows that use X11.
+- Older RPG Maker, KiriKiri, TyranoBuilder and unknown titles can change their whole folder, where they keep saves.
+- Ren’Py’s self-voicing works in the sandbox on Windows, and on Linux with eSpeak installed. It may have no sound in the sandbox on macOS, and has none on Windows for old games made with Ren’Py 6.99. To fix that, turn off that game’s sandbox, which removes its protection.
+- The [threat model](docs/THREAT_MODEL.md) has the full list.
+
+#### Import and saves
+
+- VNCove reads all of a game’s files before each launch, so large games on slow drives take longer to open. A private copy can take as much disk space as the game.
+- You can’t cancel an import while it unpacks or copies, and a bulk import only stops after the current game. Quitting during an import can leave part of the game in your library folder.
+- If VNCove doesn’t recognize a game and its program sits beside a single subfolder, it can import the subfolder and miss the program.
+- Batch import of an RPG Maker MV game’s own folder takes the `www` folder inside and misses the game’s program. Use Add title for that game.
+- An RPG Maker game can be named after a folder instead of its title.
+- With the sandbox on, VNCove doesn’t find saves in the system’s usual folders from before you added the game.
+- Two Ren’Py titles that share a sync folder can’t sync until you rename one.
+
+#### Translation
+
+- The scan misses some dialogue, such as text in single or triple quotes, text over several lines and `extend`.
+- An imported translation map isn’t checked against the game. It may do nothing or cause an error, which turning the pack off undoes.
+
+#### Downloads
+
+- The downloads aren’t signed yet, so your computer asks you to confirm the first launch.
+- Platform testing is still ongoing, so some features may not work on every system yet.

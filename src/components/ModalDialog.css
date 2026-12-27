@@ -1,0 +1,88 @@
+/* Shared modal shell (used by ModalDialog).
+   Windows are sized in % of this overlay. vh and vw ignore the UI scale, so at 140%
+   they pushed titles and buttons off a small screen. */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(28, 33, 40, 0.42);
+  backdrop-filter: blur(6px);
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  z-index: 1000;
+  padding: 20px;
+  animation: fadeIn 200ms ease;
+}
+
+.modal-content {
+  background: var(--paper);
+  border-radius: var(--radius-lg);
+  padding: clamp(20px, 4vw, 32px);
+  width: min(100%, 420px);
+  position: relative;
+  box-shadow: var(--shadow-book);
+  border: 1px solid var(--line);
+  animation: slideUp 280ms var(--ease);
+  max-height: min(100%, 640px);
+  overflow: auto;
+}
+
+.close-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--ink-faint);
+  font-size: 20px;
+  transition: background var(--fast), color var(--fast);
+}
+
+.close-btn:hover:not(:disabled) {
+  background: var(--wall);
+  color: var(--ink);
+}
+
+.modal-content h2 {
+  font-size: 24px;
+  margin-bottom: 6px;
+}
+
+.modal-subtitle {
+  color: var(--ink-faint);
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+.modal-error {
+  color: var(--danger-ink);
+  font-size: 13px;
+  margin: -4px 0 16px;
+  padding: 10px 12px;
+  background: var(--danger-soft);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--danger-line);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256">
+  <title>VNCove — Folio</title>
+  <defs>
+    <linearGradient id="lacquer" x1=".25" y1="0" x2=".65" y2="1"><stop stop-color="#ff8567"/><stop offset=".46" stop-color="#eb454a"/><stop offset="1" stop-color="#9f183b"/></linearGradient>
+    <linearGradient id="silk" x2=".65" y2="1"><stop stop-color="#fffdeb"/><stop offset=".56" stop-color="#ffe9c8"/><stop offset="1" stop-color="#e58d78"/></linearGradient>
+    <linearGradient id="curl" x1="0" y1="1" x2=".6" y2=".15"><stop stop-color="#fa9876"/><stop offset=".5" stop-color="#fff4ce"/><stop offset="1" stop-color="#fffef6"/></linearGradient>
+  </defs>
+  <rect x="9" y="9" width="238" height="238" rx="55" fill="url(#lacquer)" stroke="#ff9881" stroke-width="1.5"/>
+  <path fill="url(#silk)" d="M30 72Q82 65 111 103L136 168L111 200Z"/>
+  <path fill="url(#curl)" d="M83 156C129 178 116 68 201 44C173 88 175 178 111 200Z"/>
+  <path fill="#ffbc97" d="M126 205C183 175 165 105 222 82C197 121 205 187 126 205Z"/>
+  <path fill="#fff9e9" d="M151 210Q195 191 207 156L229 145Q211 196 151 210Z"/>
+</svg>

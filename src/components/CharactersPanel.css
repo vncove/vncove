@@ -1,0 +1,1019 @@
+/* Additions for the Characters & Cast panel. Base card / modal styles live in GameDetail.css. */
+
+.progression-mode-toggle input:focus-visible + .toggle-box,
+.filter-chip:focus-visible,
+.btn-met-status:focus-visible,
+.btn-reveal-name:focus-visible,
+.btn-char-action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.characters-head-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.char-routes-progress {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.char-route-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.char-detail-modal-footer .btn-met-status { min-height: 32px; }
+
+.char-detail-modal-footer .char-footer-spacer {
+  flex: 1;
+}
+
+.char-detail-modal-footer .btn-sm,
+.char-editor-hidden .btn-sm,
+.char-notes-actions .btn-sm {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.char-editor-form input[type='text'],
+.char-editor-form select {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+
+.char-detail-route-row .route-name-hidden {
+  font-style: italic;
+  color: var(--ink-faint);
+}
+
+/* The theme accent on its own tint is ~4.2:1 in the sakura theme; lean it toward ink. */
+.characters-panel .char-route-badge,
+.character-detail-modal .char-route-badge {
+  color: color-mix(in srgb, var(--accent) 80%, var(--ink));
+}
+
+/* ModalDialog puts the className on the panel itself. */
+.modal-content.character-editor-modal {
+  width: min(520px, 100%);
+  max-width: 520px;
+}
+
+/* ---- UX pass: tokens scoped to the cast panel and its two dialogs ---- */
+
+.characters-panel,
+.modal-content.character-detail-modal,
+.modal-content.character-editor-modal {
+  /* Field outlines need 3:1 against the surface (WCAG 1.4.11); --line is ~1.2:1. */
+  --field-border: color-mix(in srgb, var(--ink) 50%, transparent);
+  /* Amber that stays readable on every theme: it leans toward the theme's ink. */
+  --spoiler-ink: color-mix(in srgb, #d97706 50%, var(--ink));
+}
+
+/* Fields: a visible boundary, and the same 2px focus ring as every other control. */
+.characters-panel .characters-search-input,
+.character-detail-modal .char-user-notes-textarea,
+.char-editor-form input[type='text'],
+.char-editor-form select,
+.char-editor-form .char-textarea {
+  border-color: var(--field-border);
+}
+
+.characters-panel .characters-search-input:focus-visible,
+.characters-panel .char-sort-select:focus-visible,
+.character-detail-modal .char-user-notes-textarea:focus-visible,
+.char-editor-form input[type='text']:focus-visible,
+.char-editor-form select:focus-visible,
+.char-editor-form .char-textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+
+.character-detail-modal .meta-item-hidden {
+  color: var(--ink-faint);
+  font-style: italic;
+}
+
+/* Only cards that open a dossier look clickable. */
+.characters-panel .character-card {
+  cursor: default;
+}
+
+.characters-panel .character-card.is-openable {
+  cursor: pointer;
+}
+
+/* One type step per tier instead of 10 / 10.5 / 11 / 11.5 / 12. */
+.characters-panel .filter-chip,
+.characters-panel .toggle-box,
+.characters-panel .btn-refresh-chars,
+.characters-panel .btn-add-char {
+  font-size: 12px;
+}
+
+/* Less chrome above the first card. */
+.characters-panel .characters-head {
+  margin-bottom: 12px;
+  gap: 10px 16px;
+}
+
+.characters-panel .characters-head .panel-lead {
+  margin-bottom: 0;
+  max-width: none;
+}
+
+/* Tight enough that the actions stay on one row at the 900px minimum window. */
+.characters-panel .characters-head-actions {
+  gap: 6px;
+}
+
+.characters-panel .btn-refresh-chars,
+.characters-panel .btn-add-char {
+  padding: 3px 8px;
+}
+
+.characters-more-menu {
+  position: relative;
+}
+
+.characters-more-menu > summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.characters-more-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.characters-more-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  min-width: 165px;
+  padding: 4px;
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
+}
+
+.characters-more-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.characters-more-item:hover:not(:disabled) {
+  background: var(--paper-sunk, rgba(0, 0, 0, 0.05));
+}
+
+.characters-more-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.characters-more-item.is-danger {
+  color: var(--danger, #b42318);
+}
+
+.char-detail-saves-section {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-sunk, rgba(0, 0, 0, 0.02));
+}
+
+.char-saves-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.char-saves-head-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.char-detail-saves-section h4 {
+  font-family: var(--font-ui);
+  margin: 0;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+}
+
+.char-met-source {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.char-met-source strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.char-pinned-save-block {
+  display: grid;
+  gap: 8px;
+}
+
+.char-save-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+}
+
+.char-save-thumb {
+  width: 72px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: calc(var(--radius) - 2px);
+  overflow: hidden;
+  background: var(--paper-sunk, rgba(0, 0, 0, 0.06));
+  display: grid;
+  place-items: center;
+}
+
+.char-save-thumb img,
+.char-save-picker-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.char-save-thumb-empty {
+  font-size: 10px;
+  color: var(--ink-soft);
+}
+
+.char-save-info {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.char-save-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.char-save-page-badge {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.char-save-meta {
+  font-size: 11px;
+  color: var(--ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.char-save-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.char-save-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  padding: 2px;
+}
+
+.char-save-picker-item {
+  display: grid;
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.char-save-picker-item:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+
+.char-save-picker-item.is-selected {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.char-save-picker-thumb {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: calc(var(--radius) - 2px);
+  overflow: hidden;
+  background: var(--paper-sunk, rgba(0, 0, 0, 0.06));
+  display: grid;
+  place-items: center;
+}
+
+.char-save-picker-meta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.char-save-picker-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.char-matched-saves-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.char-matched-save-label {
+  font-size: 12px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.characters-panel .characters-toolbar {
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.characters-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.characters-search-row .characters-search-input {
+  flex: 1;
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 6px 12px;
+}
+
+.characters-panel .char-sort-select {
+  height: 36px;
+  flex-shrink: 0;
+}
+
+.characters-panel .characters-controls-row {
+  gap: 8px 16px;
+}
+
+.characters-panel .dossier-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 12px;
+}
+
+.characters-panel .character-card {
+  min-width: 0;
+  padding: 0;
+  gap: 0;
+  box-shadow: none;
+  min-height: 152px;
+}
+
+.characters-panel .char-portrait-col {
+  width: min(40%, 132px);
+  height: auto;
+  min-height: 152px;
+  border: 0;
+  border-radius: var(--radius) 0 0 var(--radius);
+  background: color-mix(in srgb, var(--char-scan-accent, var(--accent)) 9%, var(--paper));
+  box-shadow: none;
+}
+
+.characters-panel .char-portrait-col > * {
+  position: absolute;
+  inset: 0;
+}
+
+.characters-panel .char-info-col {
+  padding: 14px 12px 10px 16px;
+}
+
+.characters-panel .char-name {
+  font-size: 20px;
+  max-width: 100%;
+}
+
+.char-name button {
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.char-name button:hover { color: var(--accent); }
+
+.characters-panel .character-card .char-role-badge {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--ink-soft);
+}
+
+.cast-stats, .cast-met {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.cast-stats { margin: 4px 0 10px; }
+.cast-actions {
+  display: flex;
+  align-items: center;
+  margin-top: auto;
+  gap: 6px;
+}
+.cast-visibility {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+  min-height: 30px;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+.cast-visibility:hover { color: var(--ink); }
+.cast-met {
+  min-height: 30px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.cast-met:hover { text-decoration: underline; }
+.cast-met[aria-pressed="true"] { color: color-mix(in srgb, var(--ink) 50%, #269971); }
+
+.char-hidden-summary {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  color: var(--ink-soft);
+}
+
+.char-portrait-settings {
+  display: grid;
+  justify-items: stretch;
+  gap: 6px;
+  width: clamp(128px, 24vw, 168px);
+}
+
+.char-portrait-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.char-portrait-actions > button {
+  padding: 4px 6px;
+  font-size: 11px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.char-portrait-actions > button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.character-detail-modal .char-detail-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+}
+
+.char-portrait-settings .char-detail-portrait-col {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 4;
+  background: color-mix(in srgb, var(--accent) 8%, var(--paper));
+}
+
+.char-portrait-settings .btn-ghost {
+  min-height: 30px;
+  font-size: 12px;
+}
+
+@container detail (max-width: 540px) {
+  .characters-search-row { flex-wrap: wrap; }
+  .characters-search-row .characters-search-input { min-width: 155px; }
+  .characters-panel .characters-controls-row { flex-direction: row; justify-content: flex-start; }
+  .characters-panel .cast-privacy { width: 100%; }
+  .characters-panel .characters-head-actions { justify-content: flex-start; }
+}
+
+/* Every card reads the same way: name, then its badges on their own line. Letting the
+   badges share the name's row made them land in a different place on each card. */
+.characters-panel .char-top-row {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.characters-panel .char-card-badges {
+  margin-left: 0;
+  justify-content: flex-start;
+}
+
+/* --danger alone is 4.0:1 on its own tint in the dark theme. */
+.character-detail-modal .ending-bad {
+  color: var(--danger-ink);
+}
+
+/* Same label style as the route dialogs: sentence case, not small caps. */
+.char-editor-form .char-form-group label {
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* Cancel was a 16px-tall text target (WCAG 2.5.8 asks for 24px). */
+.char-editor-form .char-form-actions .btn-ghost {
+  min-height: 30px;
+  padding: 5px 12px;
+}
+
+.char-portrait-composite canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
+.characters-panel .characters-toolbar {
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 18px;
+}
+
+.characters-panel .characters-controls-row, .cast-privacy, .cast-privacy label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cast-privacy {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--ink-soft);
+  column-gap: 16px;
+}
+
+.portrait-search select, .portrait-search input {
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--field-border, var(--line));
+  min-height: 34px;
+  padding: 5px 9px;
+  font: inherit;
+  border-radius: 6px;
+}
+
+.cast-privacy .progression-mode-toggle { margin: 0; }
+.cast-privacy .progression-mode-toggle input {
+  position: static;
+  opacity: 1;
+  pointer-events: auto;
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+}
+.cast-privacy .progression-mode-toggle .toggle-box,
+.cast-privacy .progression-mode-toggle input:checked + .toggle-box {
+  background: none;
+  padding: 0;
+  color: var(--ink);
+  border: none;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+
+.char-portrait-settings .btn-outline { font-size: 13px; margin-top: 4px; }
+.modal-content.cast-picker-modal {
+  width: min(760px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.cast-picker-modal h2 { margin-right: 28px; overflow-wrap: anywhere; }
+.portrait-picker {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 14px;
+  margin-top: 12px;
+}
+.portrait-search, .portrait-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 14px;
+}
+.portrait-search input { flex: 1; min-width: 130px; }
+.portrait-picker small, .portrait-picker p { color: var(--ink-soft); }
+
+.portrait-section-label {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+  padding: 6px 2px 2px;
+}
+
+.portrait-caption {
+  display: block;
+  font-size: 11px;
+  color: var(--ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 4px 0;
+}
+.portrait-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 112px), 1fr));
+  gap: 12px;
+  overflow-y: auto;
+  min-height: 0;
+  padding: 4px;
+}
+.portrait-results > p, .more-portraits { grid-column: 1 / -1; }
+.portrait-results button {
+  min-width: 0;
+  border-radius: 8px;
+  color: var(--ink);
+  text-align: left;
+  padding: 5px;
+}
+.portrait-results button:hover { background: var(--wall); }
+.portrait-results button[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--paper));
+}
+.portrait-results button span:not(.sr-only) {
+  display: block;
+  margin-top: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+.portrait-sample {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  background: var(--wall);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.portrait-sample canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
+.portrait-footer { justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 14px; }
+@container detail (max-width: 760px) {
+  .cast-privacy { margin-left: 0; }
+}
+@media (max-width: 520px) {
+  .character-detail-modal .char-detail-meta-grid { grid-template-columns: 1fr; }
+  .char-portrait-settings { max-width: 128px; }
+}
+
+.cast-identity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.cast-identity button { font-size: 13px; }
+.character-detail-modal .char-detail-title-row:empty { display: none; }
+.character-detail-modal .meta-item-label {
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/* Use the same 3:4 viewport in the editor, details, and variable-height cards. */
+.framed-portrait {
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.portrait-window {
+  width: min(100cqw, 75cqh);
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+}
+
+.portrait-transform, .portrait-source,
+.framed-portrait .portrait-source canvas {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+
+.modal-content.cast-crop-modal {
+  width: min(620px, 100%);
+}
+
+.cast-crop-modal h2 {
+  margin-right: 32px;
+  overflow-wrap: anywhere;
+}
+
+.crop-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  margin: 20px 0;
+}
+
+.crop-stage {
+  aspect-ratio: 3 / 4;
+  background: color-mix(in srgb, var(--accent) 8%, var(--paper));
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--line);
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.crop-stage:active { cursor: grabbing; }
+.crop-stage .framed-portrait { pointer-events: none; }
+.crop-controls { display: grid; gap: 18px; font-size: 14px; }
+.crop-controls p { margin: 0; color: var(--ink-soft); }
+.crop-controls label { font-weight: 600; }
+.crop-controls span { float: right; font-variant-numeric: tabular-nums; }
+.crop-controls input { display: block; width: 100%; margin: 8px 0 0; accent-color: var(--accent); }
+.crop-reset { margin-right: auto; }
+@media (max-width: 540px) {
+  .crop-workspace { grid-template-columns: 1fr; gap: 16px; }
+  .crop-stage { width: min(100%, 180px); justify-self: center; }
+  .crop-controls { gap: 12px; }
+}
+
+/* Character profile. The name and actions stay in place while long bios,
+   routes and save lists scroll together. */
+.modal-content.character-detail-modal.cast-profile {
+  --inset: clamp(20px, 3vw, 32px);
+  display: grid;
+  grid-template-columns: clamp(246px, 34vw, 326px) minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  width: min(920px, 100%);
+  max-width: none;
+  height: min(100%, 640px);
+  max-height: 100%;
+  padding: 0;
+  overflow: hidden;
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+
+.cast-profile > .modal-subtitle {
+  grid-area: 1 / 2;
+  margin: var(--inset) 52px 5px var(--inset);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.cast-profile > h2 {
+  grid-area: 2 / 2;
+  margin: 0 48px 0 var(--inset);
+  font: 600 clamp(28px, 4vw, 42px)/1.12 var(--font-display);
+  letter-spacing: -.035em;
+}
+
+.cast-profile .char-portrait-settings {
+  grid-area: 1 / 1 / -1 / 2;
+  grid-auto-rows: max-content;
+  align-content: start;
+  width: auto;
+  max-width: none;
+  overflow: auto;
+  padding: 20px;
+  gap: 14px;
+  border-right: 1px solid var(--line);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 14%, var(--paper)), var(--paper-sunk, var(--paper)));
+}
+
+.cast-profile .char-detail-portrait-col {
+  border-radius: var(--radius-lg);
+  background: radial-gradient(ellipse at 50% 35%, var(--paper), color-mix(in srgb, var(--accent) 18%, var(--paper)));
+}
+
+.cast-profile .char-detail-placeholder {
+  font: italic 500 96px/1 var(--font-display);
+  color: color-mix(in srgb, var(--accent) 60%, var(--ink));
+}
+
+.cast-profile .char-portrait-actions > button {
+  white-space: normal;
+  min-height: 36px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.char-editor-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Editing keeps the size and layout of the profile it was opened from. */
+.char-editor-form.is-profile { display: contents; }
+.char-editor-form.is-profile .char-editor-fields {
+  grid-area: 3 / 2;
+  overflow: auto;
+  padding: 20px var(--inset) var(--inset);
+}
+.char-editor-form.is-profile .char-textarea { min-height: 150px; }
+
+.char-editor-hidden {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--paper-inset);
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.cast-profile-content {
+  grid-area: 3 / 2;
+  overflow: auto;
+  padding: 20px var(--inset) var(--inset);
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+
+.cast-profile .char-detail-meta-grid {
+  gap: 16px 20px;
+  font-size: 15px;
+}
+
+.cast-profile .meta-item-val { font-size: 15px; }
+.cast-profile .char-detail-main-info:not(:has(> :not(:empty))) { display: none; }
+.cast-profile .char-detail-desc-section,
+.cast-profile .char-detail-notes-section,
+.cast-profile .char-detail-routes-section,
+.cast-profile .char-detail-saves-section {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.cast-profile .char-detail-desc-text { font-size: 15px; line-height: 1.6; }
+.cast-profile .char-user-notes-textarea {
+  min-height: 108px;
+  padding: 14px;
+  font-size: 15px;
+  line-height: 1.6;
+  background: var(--paper-sunk, var(--paper));
+}
+
+.cast-profile .char-detail-modal-footer {
+  grid-area: 4 / 2;
+  margin: 0;
+  padding: 16px var(--inset);
+  flex-wrap: wrap;
+}
+
+@media (max-width: 720px), (max-height: 520px) {
+  .modal-content.character-detail-modal.cast-profile {
+    display: flex;
+    height: auto;
+    flex-direction: column;
+    overflow: auto;
+  }
+  .cast-profile > * { flex-shrink: 0; }
+  .cast-profile > .modal-subtitle { order: -1; }
+  .cast-profile .char-portrait-settings {
+    grid-template-columns: minmax(92px, 34%) minmax(0, 1fr);
+    align-items: center;
+    margin-top: 16px;
+    border-right: none;
+    overflow: visible;
+  }
+  .cast-profile .char-portrait-settings small { grid-column: 1 / -1; }
+  .cast-profile .char-portrait-actions { grid-template-columns: 1fr; }
+  .cast-profile-content,
+  .char-editor-form.is-profile .char-editor-fields { overflow: visible; flex-shrink: 0; }
+}
+
+.cast-progress-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  background: var(--paper-inset);
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  border-radius: 10px;
+}
+.cast-progress-hint span { flex: 1 1 260px; }

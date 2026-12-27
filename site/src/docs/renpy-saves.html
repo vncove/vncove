@@ -1,0 +1,47 @@
+<!-- description: Find the save folder for a Ren'Py visual novel on Windows, macOS or Linux, and back up your saves manually. -->
+      <p class="lead">Most Ren’Py games store saves outside the game folder so they survive updates or reinstalls. The exact location depends on your OS and whether you <a href="#vncove">play through VNCove</a>.</p>
+
+      <h2 id="folders">Default save folders</h2>
+      <table>
+        <thead><tr><th scope="col">System</th><th scope="col">Folder</th></tr></thead>
+        <tbody>
+          <tr><td>Windows</td><td><code>%APPDATA%\RenPy\</code></td></tr>
+          <tr><td>macOS</td><td><code>~/Library/RenPy/</code></td></tr>
+          <tr><td>Linux</td><td><code>~/.renpy/</code></td></tr>
+        </tbody>
+      </table>
+      <p>Each game has its own subfolder chosen by the developer (often the title plus a number). These locations come from the <a href="https://www.renpy.org/doc/html/config.html">Ren’Py documentation</a>.</p>
+
+      <h2 id="vncove">Games launched through VNCove</h2>
+      <p>Sandboxed games save inside their own sandbox folder. Open it from the game page, or look under <code>sandboxes</code> inside <a href="privacy.html#where">VNCove’s data folder</a>:</p>
+      <table>
+        <thead><tr><th scope="col">System</th><th scope="col">Folder</th></tr></thead>
+        <tbody>
+          <tr><td>Windows</td><td><code>xdg-config\RenPy\</code></td></tr>
+          <tr><td>macOS</td><td><code>home/Library/RenPy/</code></td></tr>
+          <tr><td>Linux</td><td><code>home/.renpy/</code></td></tr>
+        </tbody>
+      </table>
+      <p>If you turn the sandbox off for a game, it uses the default system folder again. VNCove copies your save slots across when you switch; persistent data such as gallery unlocks, seen text and preferences isn’t copied.</p>
+
+      <h2 id="open">Open the default folder</h2>
+      <ul>
+        <li><strong>Windows:</strong> press <kbd>Windows</kbd> <kbd>R</kbd>, enter <code>%APPDATA%\RenPy</code> and press <kbd>Enter</kbd>.</li>
+        <li><strong>macOS:</strong> in Finder, press <kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>G</kbd> and enter <code>~/Library/RenPy</code> (Finder hides <code>Library</code> by default).</li>
+        <li><strong>Linux:</strong> open <code>~/.renpy</code> in your file manager (show hidden files for dot-folders).</li>
+      </ul>
+
+      <h2 id="missing">If your game isn’t there</h2>
+      <ul>
+        <li>Check <code>game/saves</code> inside the game’s own folder. Some games save there instead.</li>
+        <li>If you play through VNCove, open <a href="save-manager.html">Save Manager</a> to see the folders VNCove checks.</li>
+        <li>Make a new save in the game, then sort save folders by modified date to spot the newest one.</li>
+      </ul>
+
+      <h2 id="copy">Manual backup</h2>
+      <ol class="steps">
+        <li>Close the game.</li>
+        <li>Copy the game’s entire save folder. <code>.save</code> files are your save slots; <code>persistent</code> stores preferences, unlocked galleries and seen endings.</li>
+        <li>Before restoring manually, close the game and back up the current folder first.</li>
+      </ol>
+      <p>VNCove handles backups and exports directly: see <a href="backup-before-a-choice.html">back up before a choice</a> and <a href="move-computers.html">move to another computer</a>.</p>

@@ -1,0 +1,119 @@
+<!-- description: Organize large visual novel collections in one desktop app. Track reading and chapter updates, back up and move saves between computers, and sync Ren'Py saves with Spark on Mac and iPhone (preview). -->
+    <div class="wrap hero">
+      <div class="pitch">
+        <h1>All your visual novels, <em>in one app.</em></h1>
+        <p>Organize your whole collection in one desktop library. Track what you’re reading, check for new chapters, and back up or move your saves between computers. Games run in a sandbox by default.</p>
+        <div class="actions">
+          <a href="./docs/install.html">Download VNCove</a>
+          <a href="#features">See what it does</a>
+        </div>
+      </div>
+      <div class="availability">
+        <p class="status">Free for personal use. No account required.<br>Public beta for macOS, Windows and Linux.</p>
+        <a class="compat" href="./docs/engines.html">See what works with each engine</a>
+      </div>
+      <figure class="hero-shot">
+        {{shot:library}}
+        <figcaption class="caption">Sample library. Click to enlarge. <a href="./docs/credits.html">Art credits</a></figcaption>
+      </figure>
+    </div>
+
+    <section class="band" id="features" aria-labelledby="features-title">
+      <div class="inner">
+        <h2 id="features-title">Built for large collections</h2>
+        <div class="feature-grid">
+          <article>
+            <h3>Organize your library</h3>
+            <p>Add a folder or ZIP, or scan a whole collection at once. Browse Ren’Py, Unity, Godot and RPG Maker games together. Find covers on VNDB and filter your library by tag or reading status.</p>
+            <p>Save each game’s release page and check for new chapters across your library in one go.</p>
+            <p class="feature-links"><a href="./docs/first-library.html">Add your first game</a><a href="./docs/chapter-updates.html">Follow chapter releases</a></p>
+          </article>
+          <article>
+            <h3>Track what you’re reading</h3>
+            <p>VNCove logs your reading time whenever you launch a game from the app. Add notes to your journal, record choices and track endings. Spoiler controls let you hide routes and characters.</p>
+            <p>With supported Ren’Py games, you can also browse art and music, change dialogue fonts or use on-device translation on macOS.</p>
+            <p class="feature-links"><a href="./docs/routes-and-journal.html">Routes and journal</a><a href="./docs/reading-tools.html">Reading Tools</a></p>
+          </article>
+          <article>
+            <h3>Back up and move saves</h3>
+            <p>Back up a slot before a big choice and restore it to try another route. Ren’Py games also have save history and direct loading. To switch computers, export your saves as a ZIP.</p>
+            <p>On a Mac, you can also sync Ren’Py saves with Spark on your iPhone through iCloud Drive. This feature is in preview.</p>
+            <p class="feature-links"><a href="./docs/save-manager.html">Save Manager</a><a href="./docs/spark-sync.html">Spark save sync</a></p>
+          </article>
+          <article>
+            <h3>Sandboxed by default</h3>
+            <p>VNCove uses Seatbelt on macOS, AppContainer on Windows and Bubblewrap on Linux. By default, it blocks each game’s own network connections and asks before opening a new or changed game.</p>
+            <p>No sandbox is a guarantee. Wine and CrossOver require turning the sandbox off. So do Mac builds of RPG Maker MV and MZ games.</p>
+            <p class="feature-links"><a href="./docs/privacy.html#sandbox">Sandbox and privacy</a><a href="{{repo}}/blob/main/docs/THREAT_MODEL.md">Threat model</a></p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section spread" id="learn" aria-labelledby="learn-title">
+      <h2 id="learn-title">Guides</h2>
+      <ul class="shelf-list">
+        <li><a href="./docs/install.html">{{icon:install}}<div><strong>Download and install</strong><span>Beta downloads aren’t signed yet, so the first launch takes an extra step.</span></div></a></li>
+        <li><a href="./docs/renpy-on-mac.html">{{icon:renpy-on-mac}}<div><strong>Windows Ren’Py games on a Mac</strong><span>Run a Windows-only build without Wine.</span></div></a></li>
+        <li><a href="./docs/save-manager.html">{{icon:save-manager}}<div><strong>Save Manager</strong><span>Back up, restore, compare and export saves.</span></div></a></li>
+        <li><a href="./docs/move-computers.html">{{icon:move-computers}}<div><strong>Move to another computer</strong><span>Take your games and saves with you.</span></div></a></li>
+      </ul>
+    </section>
+
+    <section class="band" id="faq" aria-labelledby="faq-title">
+      <div class="inner spread">
+        <h2 id="faq-title">Common questions</h2>
+        <div>
+          <details><summary>Where do I get it?</summary>
+            <p>The public beta is on the <a href="{{releases}}">Releases page</a>. Downloads aren’t signed yet, so your computer asks you to confirm the first launch. See the <a href="./docs/install.html">install guide</a>.</p>
+          </details>
+          <details open><summary>Will my visual novel work?</summary>
+            <p>Ren’Py has the fullest support. You can import and launch games, continue from your last save, make backups, track routes and browse art and music. VNCove imports Unity, Godot, RPG Maker, TyranoScript and KiriKiri games too. Many will launch, but fewer tools are available. Testing is still underway and features vary by system. See <a href="./docs/engines.html">engine compatibility</a>.</p>
+            <p>If a game won’t open, try the <a href="./docs/troubleshooting.html#launch">launch troubleshooting guide</a> or <a href="{{newIssue}}">report the problem</a> with the engine and operating system.</p>
+          </details>
+          <details><summary>Do I need to buy my games again?</summary>
+            <p>No. VNCove works with games already on your computer. It doesn’t sell games or connect to store accounts.</p>
+          </details>
+          <details><summary>Does it send my library anywhere?</summary>
+            <p>Your library, journal and backups stay on your device. Looking up covers and details sends titles to VNDB. Batch import does this unless you uncheck it.</p>
+            <p>Update checks and game downloads contact release sites. Spark sync copies saves to iCloud Drive. On Windows, Microsoft Edge WebView2 sends information to Microsoft. Crash reports and usage counts are off by default and never include what you read. <a href="./docs/privacy.html">See what goes online</a>.</p>
+          </details>
+          <details><summary>I make visual novels. What does VNCove do with my game?</summary>
+            <p>Readers bring their own copy. VNCove doesn’t share it or publish its artwork. The <a href="./docs/developers.html">developer guide</a> explains what readers can see and how to keep saves working across updates.</p>
+          </details>
+          <details><summary>Can I use it commercially?</summary>
+            <p>VNCove is free for personal use, study, hobby projects, schools and charities, and you can modify and share the source for those. Commercial use requires permission. <a href="./docs/license.html">License</a>.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section closing" aria-labelledby="closing-title">
+      <h2 id="closing-title">Start with a game you own</h2>
+      <p class="closing-statement">Drag a folder or ZIP into VNCove. If your games are already organized in folders, you can leave them right where they are.</p>
+      <div class="actions"><a href="./docs/install.html">Download VNCove</a></div>
+      <p class="status">Free for personal use. Public beta for macOS, Windows and Linux.</p>
+    </section>
+    <dialog class="viewer" aria-label="Enlarged screenshot">
+      <form method="dialog"><a target="_blank" rel="noopener">Original size</a><button type="submit">Close</button></form>
+      <img alt="">
+    </dialog>
+    <script>
+      const viewer = document.querySelector('.viewer');
+      if (viewer.showModal) {
+        const enlarged = viewer.querySelector('img');
+        document.querySelectorAll('a.shot').forEach(link => {
+          link.addEventListener('click', event => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            enlarged.src = link.querySelector('img').currentSrc || link.href;
+            viewer.querySelector('a').href = enlarged.src;
+            enlarged.alt = link.querySelector('img').alt.replace(' Open full size.', '');
+            viewer.showModal();
+          });
+        });
+        viewer.addEventListener('click', event => {
+          if (event.target === viewer) viewer.close();
+        });
+      }
+    </script>
