@@ -1335,15 +1335,17 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let game = dir.path().join("Echo");
         fs::create_dir(&game).unwrap();
-        fs::copy("/bin/sh", game.join("Echo")).unwrap();
-        // A multicall sleep binary may dispatch by argv[0] and exit when renamed.
-        // Keep the shell alive with a trailing command so it cannot exec sleep.
+        // macOS sh can exec a different shell, losing the copied executable path.
+        // On Linux a multicall sleep may exit when renamed. Keep sh alive with a trailing command.
+        let program = if cfg!(target_os = "macos") { "/bin/sleep" } else { "/bin/sh" };
+        fs::copy(program, game.join("Echo")).unwrap();
         // macOS kills a copy of its own programs unless it is signed again.
         #[cfg(target_os = "macos")]
         assert!(Command::new("codesign").args(["-f", "-s", "-"]).arg(game.join("Echo")).status().unwrap().success());
         // Another test may be starting a program right now. Until it has, that one also has the copy
         // open for writing, and Linux runs no such file.
-        let start = || Command::new("./Echo").args(["-c", "sleep 30; :"]).current_dir(&game).spawn();
+        let args: &[&str] = if cfg!(target_os = "macos") { &["30"] } else { &["-c", "sleep 30; :"] };
+        let start = || Command::new("./Echo").args(args).current_dir(&game).spawn();
         let mut child = loop {
             match start() {
                 Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy => std::thread::sleep(std::time::Duration::from_millis(20)),
@@ -1352,6 +1354,7 @@ mod tests {
         };
         std::thread::sleep(std::time::Duration::from_millis(300));
         let found = find_pids_for_game(&game.to_string_lossy());
+        #[cfg(not(target_os = "macos"))]
         Command::new("pkill").args(["-P", &child.id().to_string()]).status().ok();
         child.kill().ok();
         child.wait().ok();
