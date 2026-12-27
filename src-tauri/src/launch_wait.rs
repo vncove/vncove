@@ -107,15 +107,18 @@ mod tests {
     async fn a_launcher_may_hand_over_to_its_game() {
         let folder = tempfile::tempdir().unwrap();
         let game = folder.path().join("Echo");
-        std::fs::copy("/bin/sleep", &game).unwrap();
+        std::fs::copy("/bin/sh", &game).unwrap();
+        // A multicall sleep binary may dispatch by argv[0] and exit when renamed.
+        // Keep the shell alive with a trailing command so it cannot exec sleep.
         // macOS kills a copy of its own programs unless it is signed again.
         #[cfg(target_os = "macos")]
         assert!(Command::new("codesign").args(["-f", "-s", "-"]).arg(&game).status().unwrap().success());
         let mut launcher = Command::new("sh");
-        launcher.args(["-c", "(sleep 12; exec ./Echo 60) & exit 0"]).current_dir(folder.path());
+        launcher.args(["-c", "(sleep 12; exec ./Echo -c 'sleep 60; :') & exit 0"]).current_dir(folder.path());
         let place = folder.path().to_string_lossy().into_owned();
         let opened = until_open(&mut start(&mut launcher), &place, |_| {}).await;
         for pid in host::find_pids_for_game(&place) {
+            Command::new("pkill").args(["-P", &pid.to_string()]).status().ok();
             Command::new("kill").arg(pid.to_string()).status().unwrap();
         }
         assert_eq!(opened, Opened::Ready);
