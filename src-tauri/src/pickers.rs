@@ -177,7 +177,7 @@ mod tests {
             let commands = text.split("\nmod tests {").next().unwrap().split("\npub fn ").collect::<Vec<_>>();
             for pair in commands.windows(2) {
                 let async_elsewhere = "#[cfg_attr(not(target_os = \"macos\"), tauri::command(async))]";
-                assert!(pair[0].ends_with(async_elsewhere), "{}", pair[1].lines().next().unwrap());
+                assert!(pair[0].strip_suffix('\r').unwrap_or(pair[0]).ends_with(async_elsewhere), "{}", pair[1].lines().next().unwrap());
             }
             assert_eq!(commands.len(), 9);
         }
