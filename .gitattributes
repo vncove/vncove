@@ -1,2 +1,7 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Keep generated pages and their sources consistent with the site builder.
+site/**/*.html text eol=lf
+site/robots.txt text eol=lf
+site/sitemap.xml text eol=lf
