@@ -84,6 +84,7 @@ pub mod updates;
 pub mod renpy_sdk;
 pub mod game_files;
 pub mod security;
+mod steps;
 mod telemetry;
 #[cfg(test)]
 mod link_tests;

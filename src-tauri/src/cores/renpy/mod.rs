@@ -128,7 +128,7 @@ impl EngineCore for RenPyCore {
     }
 
     fn script_folders(&self, title: &Path) -> Vec<PathBuf> {
-        script_folders::script_folders(title).folders.into_iter().collect()
+        script_folders::script_folders(title).folders.iter().cloned().collect()
     }
 
     /// Some games keep a file for each character in a `characters` folder beside `game`, and
