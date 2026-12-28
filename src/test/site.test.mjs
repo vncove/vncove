@@ -52,8 +52,9 @@ test('every page can be found and previewed, and the crawler files are published
   }
   expect(pageUrl(join(siteRoot, 'index.html'))).toBe(SITE_URL);
   expect(existsSync(join(siteRoot, 'social.jpg'))).toBe(true);
+  expect(readFileSync(join(siteRoot, 'indexnow.txt'), 'utf8')).toMatch(/^[a-f0-9]{32}$/);
   const staged = workflow.match(/for file in (index\.html .+); do/)[1].split(' ');
-  expect(staged).toEqual(expect.arrayContaining(['sitemap.xml', 'robots.txt', 'social.jpg']));
+  expect(staged).toEqual(expect.arrayContaining(['sitemap.xml', 'robots.txt', 'BingSiteAuth.xml', 'indexnow.txt', 'google79100d61a00a4a42.html', 'social.jpg']));
 });
 
 import { ART, SHOTS } from '../../scripts/build-site.mjs';

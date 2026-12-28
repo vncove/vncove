@@ -23,7 +23,7 @@ jobs:
       - name: Stage only public assets
         run: |
           mkdir -p _site/docs
-          for file in index.html sitemap.xml robots.txt social.jpg site.css favicon.svg vncove.svg figtree.woff2 fraunces.woff2 fonts.txt; do
+          for file in index.html sitemap.xml robots.txt BingSiteAuth.xml indexnow.txt google79100d61a00a4a42.html social.jpg site.css favicon.svg vncove.svg figtree.woff2 fraunces.woff2 fonts.txt; do
             test ! -L "site/$file"
             cp "site/$file" _site/
           done
