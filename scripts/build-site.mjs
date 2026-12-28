@@ -112,6 +112,8 @@ const TOKENS = {
   '{{releases}}': `${REPO}/releases`,
   '{{newIssue}}': `${REPO}/issues/new/choose`,
   '{{contact}}': CONTACT,
+  '{{version}}': packageJson.version,
+  '{{downloadBase}}': `${REPO}/releases/download/v${packageJson.version}`,
 };
 
 // Home page screenshot, captured by scripts/site-showcase/capture.cjs.

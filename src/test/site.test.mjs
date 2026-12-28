@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { expect, test } from 'vitest';
-import { PAGES, SITE_URL, buildAll, buildCrawlerFiles, pageUrl } from '../../scripts/build-site.mjs';
+import { PAGES, REPO, SITE_URL, buildAll, buildCrawlerFiles, pageUrl } from '../../scripts/build-site.mjs';
 
 const pages = buildAll();
 
@@ -195,4 +195,20 @@ test('shortcut guide distinguishes macOS window commands from dismissing Help', 
   const guide = readFileSync('site/docs/shortcuts.html', 'utf8');
   for (const key of ['W', 'Q']) expect(guide).toMatch(new RegExp(`<kbd>${key}</kbd>.*macOS only`));
   expect(guide).toMatch(/<kbd>Esc<\/kbd>.*Close Help/);
+});
+
+test('install page links directly to the current release downloads', () => {
+  const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+  const guide = readFileSync('site/docs/install.html', 'utf8');
+  const base = `${REPO}/releases/download/v${version}`;
+  for (const file of [
+    `VNCove_${version}_aarch64.dmg`,
+    `VNCove_${version}_x64.dmg`,
+    `VNCove_${version}_x64-setup.exe`,
+    `VNCove_${version}_amd64.deb`,
+    `VNCove-${version}-1.x86_64.rpm`,
+    'SHA256SUMS.txt',
+  ]) {
+    expect(guide).toContain(`href="${base}/${file}"`);
+  }
 });

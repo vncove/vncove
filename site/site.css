@@ -181,6 +181,11 @@ th { font-weight: 700; }
 th[scope=row] { font-weight: 600; }
 table.credits code { white-space: nowrap; }
 table.credits .thumb { width: auto; height: 5rem; display: block; }
+.downloads th[scope=row] { width: 46%; }
+.downloads .download-link { font-weight: 600; color: var(--accent); }
+.downloads .download-link:hover { color: var(--ink); }
+.downloads .download-link code { font-weight: 500; color: inherit; }
+.download-meta { margin-top: .75rem; font-size: .95rem; color: var(--ink-faint); }
 .docs-main details { padding: .9rem 0; }
 .docs-main details:first-child { padding-top: .9rem; }
 .docs-main summary { font-size: 1.05rem; }
@@ -224,6 +229,11 @@ table.credits .thumb { width: auto; height: 5rem; display: block; }
   .comparison td::before { display: block; content: attr(data-label); content: attr(data-label) / ""; font-weight: 600; color: var(--ink-faint); }
   .comparison.engines td { position: relative; padding-left: 7rem; }
   .comparison.engines td::before { position: absolute; left: 0; }
+  .downloads thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .downloads, .downloads tbody, .downloads tr, .downloads th, .downloads td { display: block; }
+  .downloads th[scope=row] { width: auto; padding: .75rem 0 .2rem; border: 0; }
+  .downloads td { padding: 0 0 .75rem; }
+  .downloads td code { white-space: normal; }
 }
 @media (max-width: 560px) {
   body { font-size: 17px; }
