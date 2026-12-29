@@ -4580,6 +4580,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "dirs",
+ "encoding_rs",
  "flate2",
  "libc",
  "p256",

@@ -9,6 +9,9 @@ import { showToast } from '../utils/toast';
 import { IconChevronLeft } from '../components/Icons';
 import './TranslateWorkflow.css';
 
+/** Where Apple keeps the languages. main.swift says the same. */
+const GET_LANGUAGES = 'In System Settings, open General → Language & Region → Translation Languages and download both languages.';
+
 /** Persist in-progress translation map to localStorage so a page reload can resume. */
 const CHECKPOINT_KEY = (gameId: string) => `vncove-tl-checkpoint-${gameId}`;
 function saveCheckpoint(gameId: string, data: { map: Record<string, string>; sourceLang: string; targetLang: string }) {
@@ -338,10 +341,10 @@ export function TranslateWorkflow() {
       setStep('review');
     } catch (e) {
       if (activeJob.current !== jobId) return;
-      const msg = showDialogue ? formatError(e) : 'Apple Translate could not finish. Check that both languages are downloaded, or import a translation file.';
+      const msg = showDialogue ? formatError(e) : `Apple Translate could not finish. ${GET_LANGUAGES}`;
       setError(msg);
       pushLog(msg, 'err');
-      pushLog('Download both languages and try again, or import a translation file instead.', 'warn');
+      pushLog(`${GET_LANGUAGES} Or import a translation file instead.`, 'warn');
       setStep('setup');
       showToast(msg, 'error');
     } finally {
@@ -512,7 +515,7 @@ export function TranslateWorkflow() {
               <h2>Choose languages</h2>
               <p className="tlw-panel-lede">
                 This works only for games that come with separate .rpy script files, and many released
-                games don’t. If your Mac asks for a language, download it in System Settings first.
+                games don’t. {GET_LANGUAGES}
               </p>
 
               <div className="tlw-lang-grid">

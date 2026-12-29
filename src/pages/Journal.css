@@ -242,12 +242,6 @@
   border-radius: var(--radius);
   margin-bottom: 20px;
   box-shadow: 0 2px 8px rgba(46, 125, 50, 0.08);
-  animation: pulse-border 2.5s infinite ease-in-out;
-}
-
-@keyframes pulse-border {
-  0%, 100% { border-color: color-mix(in srgb, var(--reading, #2e7d32) 40%, var(--line)); }
-  50% { border-color: var(--reading, #2e7d32); }
 }
 
 .live-card-thumb {
@@ -284,13 +278,6 @@
   border-radius: 50%;
   background: var(--reading, #2e7d32);
   box-shadow: 0 0 6px var(--reading, #2e7d32);
-  animation: pulse 1.8s infinite;
-}
-
-@keyframes pulse {
-  0% { transform: scale(0.9); opacity: 0.8; }
-  50% { transform: scale(1.2); opacity: 1; }
-  100% { transform: scale(0.9); opacity: 0.8; }
 }
 
 .live-card-title {
@@ -890,11 +877,6 @@
   gap: 22px;
 }
 
-.journal-hero-grid {
-  display: grid;
-  grid-template-columns: 1.5fr 1fr;
-  gap: 20px;
-}
 
 .journal-card {
   background: var(--paper-raised);
@@ -921,32 +903,9 @@
   color: var(--ink-faint);
 }
 
-.journal-today-card {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
 
-.today-ring-section {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-}
 
-.today-ring-box {
-  position: relative;
-  width: 88px;
-  height: 88px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
 
-.today-ring-svg {
-  display: block;
-  overflow: visible;
-}
 
 .today-ring-bg {
   fill: transparent;
@@ -963,83 +922,26 @@
   stroke: var(--reading, #2e7d32);
 }
 
-.today-ring-center {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-}
 
-.today-ring-pct {
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--ink);
-  letter-spacing: -0.02em;
-}
 
 .today-ring-check {
   color: var(--reading, #2e7d32);
 }
 
-.today-info-box {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
 
-.today-info-kicker {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--ink-faint);
-}
 
-.today-info-reading {
-  font-size: 26px;
-  font-weight: 800;
-  color: var(--ink);
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-}
 
-.today-info-target {
-  font-size: 16px;
-  font-weight: 500;
-  color: var(--ink-faint);
-}
 
-.today-status-chip {
-  display: inline-block;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-soft);
-  background: var(--paper);
-  border: 1px solid var(--line);
-  padding: 4px 10px;
-  border-radius: 999px;
-  width: fit-content;
-}
 
-.today-status-chip.is-achieved {
-  background: color-mix(in srgb, var(--reading, #2e7d32) 15%, transparent);
-  border-color: var(--reading, #2e7d32);
-  color: var(--reading, #2e7d32);
-  font-weight: 700;
-}
 
 .today-goal-adjust {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
+}
+
+.journal-goal-card {
+  padding: 14px 24px;
 }
 
 .today-adjust-header {
@@ -1109,48 +1011,14 @@
   box-shadow: 0 0 0 1px var(--accent);
 }
 
-.journal-stats-col {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
 
-.journal-metric-box {
-  background: var(--paper-raised);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
 
-.journal-metric-label {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--ink-faint);
-}
 
-.journal-metric-value {
-  font-size: 26px;
-  font-weight: 800;
-  color: var(--ink);
-  letter-spacing: -0.02em;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 
 .journal-flame-icon {
   color: var(--accent-hot, #c45c3e);
 }
 
-.journal-metric-sub {
-  font-size: 12px;
-  color: var(--ink-soft);
-}
 
 /* Week Strip */
 .journal-week-grid {
@@ -1617,9 +1485,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .journal-hero-grid {
-    grid-template-columns: 1fr;
-  }
 
   .journal-filter-bar {
     flex-direction: column;

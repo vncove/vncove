@@ -5,9 +5,11 @@ import { useReadingHabitsStore } from '../stores/readingHabitsStore';
 import { safeInvoke } from '../hooks/useTauri';
 import { megabytes } from './PrivateCopyPanel';
 import { LaunchApproval, RenpySdk, SuitedRuntime } from '../types';
-import { isPlatformMac } from '../utils/paths';
+import { formatError, isPlatformMac } from '../utils/paths';
 import { capsForEngine } from '../utils/engine';
 import { FOCUSABLE } from '../utils/dialogFocus';
+import { showToast } from '../utils/toast';
+import { onSdkProgress, type SdkProgress } from '../utils/sdkDownload';
 import { IconClock, IconCheck, IconPlay } from './Icons';
 import './LaunchOverlay.css';
 
@@ -150,6 +152,11 @@ export function LaunchOverlay() {
   const [suits, setSuits] = useState(false);
   const [lastPlayedOn, setLastPlayedOn] = useState<string | null>(null);
   const [inCatalog, setInCatalog] = useState(true);
+  const [download, setDownload] = useState<SuitedRuntime['download']>(null);
+  /** The version being downloaded. It goes on if the reader closes this screen. */
+  const [downloading, setDownloading] = useState<string | null>(null);
+  const [progress, setProgress] = useState<SdkProgress | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const [showsAll, setShowsAll] = useState(false);
   const [elapsedSecs, setElapsedSecs] = useState(0);
 
@@ -193,6 +200,8 @@ export function LaunchOverlay() {
   }, [phase, game?.id]);
 
   useEffect(() => {
+    setDownload(null);
+    setDownloadError(null);
     if (!offerSdk || !game) return;
     let current = true;
     void Promise.all([
@@ -207,6 +216,7 @@ export function LaunchOverlay() {
         setSdkPath(suited?.path ?? '');
         setSuits(Boolean(suited?.path));
         setInCatalog(suited?.in_catalog ?? true);
+        setDownload(suited?.download ?? null);
         setMadeWith(suited?.version ?? null);
         setLastPlayedOn(suited?.newer_than_registered ?? null);
       });
@@ -214,6 +224,12 @@ export function LaunchOverlay() {
       current = false;
     };
   }, [offerSdk, game?.id]);
+
+  useEffect(() => {
+    if (!downloading) return;
+    setProgress(null);
+    return onSdkProgress(setProgress);
+  }, [downloading]);
 
   useEffect(() => setShowsAll(false), [approval]);
 
@@ -310,6 +326,30 @@ export function LaunchOverlay() {
   const retryWithSdk = () => {
     dismiss();
     void openTitle(game, { slot: requestedSlot, runtime: sdkPath });
+  };
+
+  const downloadAndOpen = async (version: string) => {
+    setDownloading(version);
+    setDownloadError(null);
+    /** The reader hasn’t closed this error or gone on to something else. */
+    const isWaiting = () => {
+      const now = useLaunchStore.getState();
+      return now.phase === 'failed' && now.game?.id === game.id;
+    };
+    try {
+      const sdk = await safeInvoke<RenpySdk>('download_renpy_sdk', { version });
+      if (isWaiting()) {
+        dismiss();
+        void openTitle(game, { slot: requestedSlot, runtime: sdk.path });
+      } else {
+        showToast(`Ren’Py ${version} installed`, 'success');
+      }
+    } catch (e) {
+      if (isWaiting()) setDownloadError(formatError(e));
+      else showToast(formatError(e), 'error');
+    } finally {
+      setDownloading(null);
+    }
   };
 
   const goRegisterSdk = () => {
@@ -455,14 +495,32 @@ export function LaunchOverlay() {
                 : sdks.length > 0 && 'VNCove can’t tell which version of Ren’Py this game was made with. '}
               {nowhere
                 ? sdks.length > 0 && ' You can still try one of yours, but the game will probably not open.'
-                : sdks.length === 0
+                : sdks.length === 0 && !download
                 ? 'Install or register a Ren’Py SDK in Settings, then retry.'
                 : lastPlayedOn
-                  ? `You last played this game with Ren’Py ${lastPlayedOn}, and an older version may not load its saves. Add that version or a newer one of the same series in Settings, or choose an SDK to retry.`
+                  ? `You last played this game with Ren’Py ${lastPlayedOn}, and an older version may not load its saves. ${download ? `VNCove can download Ren’Py ${download.version} from renpy.org (about ${download.approx_mb} MB).` : 'Add that version or a newer one of the same series in Settings, or choose an SDK to retry.'}`
+                : download
+                  ? `VNCove can run it with Ren’Py ${download.version}, which it downloads from renpy.org (about ${download.approx_mb} MB).`
                 : madeWith && !suits
                   ? 'It needs an SDK of the same series, and none of your SDKs is. Download one, then retry.'
                   : 'Choose an SDK of the same series to retry. If the game stays open for 30 seconds, VNCove keeps using that version for it.'}
             </p>
+            {!suits && download && (
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={downloading !== null}
+                onClick={() => void downloadAndOpen(download.version)}
+              >
+                {downloading ? 'Downloading…' : `Download Ren’Py ${download.version} and open`}
+              </button>
+            )}
+            {downloading && (
+              <p className="launch-sdk-copy" role="status">
+                {progress?.message ?? `Downloading Ren’Py ${downloading}…`}{progress?.pct != null && ` ${progress.pct}%`}
+              </p>
+            )}
+            {downloadError && <p className="launch-sdk-copy" role="alert">{downloadError}</p>}
             {sdks.length > 0 && (
               <>
                 <label className="launch-sdk-field">
@@ -482,15 +540,15 @@ export function LaunchOverlay() {
                 </label>
                 <button
                   type="button"
-                  className="btn-primary"
-                  disabled={!sdkPath}
+                  className={download ? 'btn-secondary' : 'btn-primary'}
+                  disabled={!sdkPath || downloading !== null}
                   onClick={retryWithSdk}
                 >
                   Retry with this SDK
                 </button>
               </>
             )}
-            {!suits && !nowhere && (
+            {!suits && !nowhere && !download && (
               <button type="button" className={sdks.length > 0 ? 'btn-secondary' : 'btn-primary'} onClick={goRegisterSdk}>
                 Download an SDK in Settings
               </button>

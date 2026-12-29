@@ -92,6 +92,18 @@ pub fn catalog_versions() -> impl Iterator<Item = &'static str> {
     base_catalog().into_iter().map(|(version, ..)| version)
 }
 
+/// An SDK that VNCove can download.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SdkDownload {
+    pub version: String,
+    pub approx_mb: u32,
+}
+
+pub fn sdk_download(version: &str) -> Option<SdkDownload> {
+    let (_, _, _, approx_mb) = base_catalog().into_iter().find(|entry| entry.0 == version)?;
+    Some(SdkDownload { version: version.into(), approx_mb })
+}
+
 pub fn catalog_entries(app_data: &Path) -> Vec<SdkCatalogEntry> {
     let installed = list_sdks(app_data);
     base_catalog()

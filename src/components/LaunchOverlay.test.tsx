@@ -260,7 +260,7 @@ describe('LaunchOverlay Ren’Py SDK', () => {
   const retry = () => screen.getByRole('button', { name: 'Retry with this SDK' });
   /** What VNCove says when everything it started has ended again. */
   const CLOSED = 'The game closed right after it started. Try again. If it keeps closing, import it again from the original download.';
-  let suited: { version: string | null; path: string | null; in_catalog: boolean; newer_than_registered?: string };
+  let suited: { version: string | null; path: string | null; in_catalog: boolean; newer_than_registered?: string; download?: { version: string; approx_mb: number } };
   let installed: string[];
   let launch: (args: any) => unknown;
 
@@ -299,6 +299,44 @@ describe('LaunchOverlay Ren’Py SDK', () => {
     expect(retry()).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Download an SDK in Settings' }));
     expect(screen.getByTestId('where')).toHaveTextContent('/settings#settings-renpy-sdk');
+  });
+
+  describe('with an SDK to download', () => {
+    const getIt = () => screen.findByRole('button', { name: 'Download Ren’Py 7.8.3 and open' });
+    let finish: { ok: () => void; fail: (why: string) => void };
+
+    beforeEach(async () => {
+      installed = [];
+      suited = { version: '7.3.5', path: null, in_catalog: true, download: { version: '7.8.3', approx_mb: 155 } };
+      const answer = invoke.getMockImplementation()!;
+      invoke.mockImplementation((command, args) => command === 'download_renpy_sdk'
+        ? new Promise((ok, fail) => { finish = { ok: () => ok(sdk('7.8.3') as any), fail }; })
+        : answer(command, args));
+      await act(() => useLaunchStore.getState().openTitle(game));
+      fireEvent.click(await getIt());
+      expect(invoke).toHaveBeenCalledWith('download_renpy_sdk', { version: '7.8.3' });
+      expect(screen.getByRole('button', { name: 'Downloading…' })).toBeDisabled();
+    });
+
+    it('names it, and opens the game with it', async () => {
+      expect(document.querySelector('.launch-sdk-copy')).toHaveTextContent('made with Ren’Py 7.3.5. VNCove can run it with Ren’Py 7.8.3, which it downloads from renpy.org (about 155 MB).');
+      launch = () => new Promise(() => {});
+      await act(async () => finish.ok());
+      await waitFor(() => expect(launches()).toHaveLength(2));
+      expect(launches()[1]).toMatchObject({ runtime: '/sdks/7.8.3' });
+    });
+
+    it('opens nothing once the reader has left', async () => {
+      act(() => useLaunchStore.getState().dismiss());
+      await act(async () => finish.ok());
+      expect(launches()).toHaveLength(1);
+    });
+
+    it('says why a download failed, and can try again', async () => {
+      await act(async () => finish.fail('Download failed: offline'));
+      expect(screen.getByRole('alert')).toHaveTextContent('Download failed: offline');
+      expect(await getIt()).toBeEnabled();
+    });
   });
 
   it.each([

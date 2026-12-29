@@ -128,6 +128,10 @@ impl EngineCore for PlaceholderCore {
             if let Some(title) = rpg_maker_system_title(path) {
                 return vec![(100, title)];
             }
+            let files = GameFiles::title(path);
+            if let Some(title) = INI_FILES.iter().find_map(|name| ini_title(&files.read(&path.join(name)).ok()?)) {
+                return vec![(95, title)];
+            }
         }
         Vec::new()
     }
@@ -135,6 +139,43 @@ impl EngineCore for PlaceholderCore {
     fn discover_version(&self, _path: &Path) -> Option<String> {
         None
     }
+}
+
+/// Where RPG Makers before MV keep the title.
+pub(crate) const INI_FILES: [&str; 2] = ["Game.ini", "RPG_RT.ini"];
+
+/// The title in a `Game.ini` or `RPG_RT.ini`.
+pub(crate) fn ini_title(bytes: &[u8]) -> Option<String> {
+    let text = ini_text(bytes);
+    let title = text.lines().find_map(|line| {
+        let (key, value) = line.split_once('=')?;
+        ["title", "gametitle"].iter().any(|k| key.trim().eq_ignore_ascii_case(k)).then(|| value.trim())
+    })?;
+    // A letter that couldn't be read would only name the game wrongly.
+    (!title.is_empty() && !title.contains('\u{fffd}')).then(|| title.to_string())
+}
+
+/// These files don't say how they are encoded. Newer ones are Unicode. Older ones have the code page
+/// of the computer they were made on: Japanese if it reads as kana, or else a western one if its
+/// special letters stand alone. Anything else keeps its unreadable letters.
+fn ini_text(bytes: &[u8]) -> String {
+    use encoding_rs::{Encoding, SHIFT_JIS, WINDOWS_1252};
+    if let Some((encoding, _)) = Encoding::for_bom(bytes) {
+        return encoding.decode(bytes).0.into_owned();
+    }
+    if let Ok(text) = std::str::from_utf8(bytes) {
+        return text.to_string();
+    }
+    let (japanese, _, failed) = SHIFT_JIS.decode(bytes);
+    let has_kana = japanese.contains(|c| ('\u{3041}'..='\u{30ff}').contains(&c));
+    if !failed && has_kana && !japanese.contains(|c| ('\u{ff61}'..='\u{ff9f}').contains(&c)) {
+        return japanese.into_owned();
+    }
+    let stands_alone = |pair: &[u8]| pair[0].is_ascii() || pair[1].is_ascii();
+    if bytes.windows(2).all(stands_alone) && bytes.iter().all(|b| b.is_ascii() || *b >= 0xc0) {
+        return WINDOWS_1252.decode(bytes).0.into_owned();
+    }
+    String::from_utf8_lossy(bytes).into_owned()
 }
 
 /// Candidate directories where an RPG Maker MV/MZ project keeps `data/` and `js/`.
@@ -327,6 +368,33 @@ mod tests {
         fs::write(old.path().join("Game.ini"), "").unwrap();
         assert_eq!(RPG_MAKER.writable_dirs(old.path()), [old.path()]);
         assert!(RPG_MAKER.is_slot_file("file1.rmmzsave"));
+    }
+
+    #[test]
+    fn older_games_are_named_by_their_ini() {
+        let title = |bytes: &[u8]| ini_title(bytes);
+        assert_eq!(title(b"[Game]\r\nLibrary=RGSS104E.dll\r\nTitle=Paper Boat\r\n").as_deref(), Some("Paper Boat"));
+        assert_eq!(title(b"[RPG_RT]\nGameTitle=Quiet Orchard\nMapEditMode=2").as_deref(), Some("Quiet Orchard"));
+        assert_eq!(title("\u{feff}[Game]\nTitle=紙の舟".as_bytes()).as_deref(), Some("紙の舟"));
+        let utf16: Vec<u8> = "\u{feff}[Game]\r\nTitle=紙の舟\r\n".encode_utf16().flat_map(u16::to_le_bytes).collect();
+        assert_eq!(title(&utf16).as_deref(), Some("紙の舟"));
+        assert_eq!(title(&encoding_rs::SHIFT_JIS.encode("Title=紙の舟").0).as_deref(), Some("紙の舟"));
+        // Bytes of the last one also read as a Japanese letter.
+        for western in ["Café Noir", "Barque de Zoé", "Séance du soir"] {
+            assert_eq!(title(&encoding_rs::WINDOWS_1252.encode(&format!("Title={western}")).0).as_deref(), Some(western));
+        }
+        // Another code page isn't guessed at.
+        assert_eq!(title(&encoding_rs::GBK.encode("Title=纸船的故事").0), None);
+        for none in ["", "[Game]\nTitle=\n", "[Game]\nLibrary=x.dll"] {
+            assert_eq!(title(none.as_bytes()), None);
+        }
+
+        let temp = tempfile::tempdir().unwrap();
+        let game = temp.path().join("release-3");
+        fs::create_dir_all(&game).unwrap();
+        fs::write(game.join("Game.ini"), "[Game]\nTitle=Paper Boat").unwrap();
+        let found = crate::scanner::title_extract::discover_metadata_title(&game, &Engine::RpgMaker);
+        assert_eq!(found.as_deref(), Some("Paper Boat"));
     }
 
     // Desktop layout, `data/System.json` in the install root.

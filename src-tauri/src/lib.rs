@@ -706,9 +706,10 @@ fn analyze_path(path: &Path) -> Result<SourcePreview, String> {
 
     if is_zip {
         let file = chosen::open(path).map_err(|e| e.to_string())?;
-        let archive = zip::ZipArchive::new(file)
+        let mut archive = zip::ZipArchive::new(file)
             .map_err(|_| scanner::DAMAGED_ZIP.to_string())?;
         if archive.is_empty() { return Err("This ZIP is empty. Choose a game archive.".into()); }
+        if scanner::is_locked_zip(&mut archive) { return Err(scanner::LOCKED_ZIP.into()); }
         // Lightweight preview without full extract: inspect zip entries for scripts, plists, and metadata
         let (title, query_titles, version) = scanner::title_extract::discover_title_and_version_zip(path);
         let engine = crate::cores::detect_engine_zip(path);

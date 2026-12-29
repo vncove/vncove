@@ -25,11 +25,23 @@ Fixes for 0.9.1.
 - Linking to VNDB no longer waits for a slow cover. It appears when it arrives.
 - Linking to VNDB fills in a title’s itch.io and Patreon pages if you haven’t entered any.
 - **Main menu** stays on one line on library cards.
+- A game whose engine VNCove doesn’t recognize is imported whole, not just the one folder beside its program.
+- Batch import offers an RPG Maker MV game itself, not the `www` folder inside.
+- VNCove says that a ZIP has a password as soon as you choose it.
+- RPG Maker games from before MV get the title in their `Game.ini` or `RPG_RT.ini` instead of their folder’s name.
 
 ### Setup and opening games
 
 - The spoiler choice in the setup tour stays selected when Settings is open behind it.
 - **Open game** is red when VNCove asks before opening a game, so it is clear that you still have to press it.
+- When a game needs a Ren’Py SDK you don’t have, VNCove names one that fits and downloads it with one button, then opens the game.
+- The screen shown while a game runs uses much less of the processor.
+
+### Reading tools
+
+- **Habits & Trends** in the Journal no longer repeats the figures above it.
+- **Developer tools** for Ren’Py games is set apart from the reading options. It no longer turns on skipping of unread text or changes other options.
+- Every message about Apple’s translation languages names the same place to download them.
 
 ## [0.9.0] - 2026-12-28
 

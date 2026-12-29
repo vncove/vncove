@@ -96,7 +96,7 @@ fn is_skip_dir_name(name: &str) -> bool {
     )
 }
 
-fn has_launchable_file(dir: &Path) -> bool {
+pub(super) fn has_launchable_file(dir: &Path) -> bool {
     for item in GameFiles::title(dir).items(dir).iter().filter(|item| item.is_file()) {
         let p = item.path();
         let ext = p
@@ -129,9 +129,11 @@ fn has_launchable_file(dir: &Path) -> bool {
 /// Used so a parent folder that happens to contain a loose helper `.exe` doesn't swallow
 /// multiple real games underneath it.
 fn has_game_child_dir(dir: &Path) -> bool {
+    let is_game = detect_engine(dir) != Engine::Other;
     for item in GameFiles::title(dir).items(dir).iter().filter(|item| item.is_dir()) {
         let p = item.path();
-        if is_skip_dir_name(&item.name()) {
+        // Browser games keep their pages in `www`, which looks like a game by itself.
+        if is_skip_dir_name(&item.name()) || (is_game && item.name().eq_ignore_ascii_case("www")) {
             continue;
         }
         if is_app_bundle(&p) || detect_engine(&p) != Engine::Other {
@@ -739,6 +741,22 @@ mod tests {
         assert!(titles.contains(&"Beta Quest"), "titles={titles:?}");
         assert!(summary.candidates.iter().any(|c| c.is_zip && c.engine == "renpy"));
         assert!(summary.candidates.iter().all(|c| c.selected_by_default));
+    }
+
+    #[test]
+    fn a_game_is_offered_whole_and_not_its_www_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        let game = temp.path().join("Paper Boat");
+        make_rpgmaker_game(&game, "Paper Boat");
+        fs::write(game.join("Game.exe"), "x").unwrap();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let found = |root: &Path| {
+            let found = discover_batch_sources(&[root.to_path_buf()], &[], "scan", &cancel, |_| {}, |_| {});
+            found.candidates.into_iter().map(|c| PathBuf::from(c.source_path)).collect::<Vec<_>>()
+        };
+        assert_eq!(found(&game), [game.clone()]);
+        assert_eq!(found(temp.path()), [game.clone()]);
+        assert!(!is_multi_game_folder(&game));
     }
 
     #[test]

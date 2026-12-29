@@ -35,7 +35,6 @@ import {
   DEFAULT_RENPY_TWEAKS,
   RECOMMENDED_RENPY_TWEAKS,
   SPEEDRUN_RENPY_TWEAKS,
-  DEV_DEBUG_RENPY_TWEAKS,
   parseRenpyTweaks,
   countActiveRenpyTweaks,
   routeSpoilerPolicy,
@@ -2999,15 +2998,6 @@ export function GameDetail() {
                         </button>
                         <button
                           type="button"
-                          className="tweak-preset-btn"
-                          disabled={optBusy}
-                          onClick={() => void handleApplyPreset(DEV_DEBUG_RENPY_TWEAKS)}
-                          title="Turns on the Ren’Py console (Shift+O) and developer menu (Shift+D)"
-                        >
-                          <IconTerminal size={15} /> Developer tools
-                        </button>
-                        <button
-                          type="button"
                           className="tweak-preset-btn is-reset"
                           disabled={optBusy}
                           onClick={() => void handleApplyPreset(DEFAULT_RENPY_TWEAKS)}
@@ -3186,19 +3176,6 @@ export function GameDetail() {
                               <div className="tweak-subtext">Keeps the last 1,000 lines</div>
                             </div>
                           </label>
-
-                          <label className="wizard-check tweak-check-item">
-                            <input
-                              type="checkbox"
-                              checked={currentTweaks.developer_tools}
-                              disabled={optBusy}
-                              onChange={(e) => void handleUpdateTweak('developer_tools', e.target.checked)}
-                            />
-                            <div>
-                              <div className="tweak-title">Developer tools</div>
-                              <div className="tweak-subtext">Shift+O opens the console, Shift+D the developer menu</div>
-                            </div>
-                          </label>
                         </div>
                       </div>
 
@@ -3319,6 +3296,27 @@ export function GameDetail() {
                             <div>
                               <div className="tweak-title">Run without Steam</div>
                               <div className="tweak-subtext">For games that can. Steam features may not work.</div>
+                            </div>
+                          </label>
+                        </div>
+                      </div>
+                      {/* Apart from the reading choices: only for making or fixing a game. */}
+                      <div className="tweaks-group">
+                        <div className="tweaks-group-header">
+                          <span className="tweaks-group-icon"><IconTerminal size={15} /></span>
+                          <strong>For developers</strong>
+                        </div>
+                        <div className="tweaks-group-items">
+                          <label className="wizard-check tweak-check-item">
+                            <input
+                              type="checkbox"
+                              checked={currentTweaks.developer_tools}
+                              disabled={optBusy}
+                              onChange={(e) => void handleUpdateTweak('developer_tools', e.target.checked)}
+                            />
+                            <div>
+                              <div className="tweak-title">Developer tools</div>
+                              <div className="tweak-subtext">Shift+O opens the Ren’Py console, Shift+D the developer menu</div>
                             </div>
                           </label>
                         </div>
