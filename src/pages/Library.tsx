@@ -89,11 +89,18 @@ export function Library() {
   /** Titles from Spark to look up on VNDB, once the reader has closed the list of what failed. */
   const [sparkMatches, setSparkMatches] = useState<Game[]>([]);
   const [matchSpark, setMatchSpark] = useState(true);
-  /** The same choice, for work that is still going on when the reader changes it. */
-  const wantsSparkMatch = useRef(true);
+  /** The same choice, kept for each time the window is open. An import that is still going on when
+      the window closes goes by the choice it closed with, not by the next one, which starts ticked. */
+  const sparkWindow = useRef({ wantsMatch: true });
   const chooseSparkMatch = (wanted: boolean) => {
-    wantsSparkMatch.current = wanted;
+    sparkWindow.current.wantsMatch = wanted;
     setMatchSpark(wanted);
+  };
+  const closeSparkWindow = () => {
+    setIsICloudModalOpen(false);
+    setSparkMatches([]);
+    sparkWindow.current = { wantsMatch: true };
+    setMatchSpark(true);
   };
 
   const updateIds = useMemo(() => new Set(pendingUpdateIds), [pendingUpdateIds]);
@@ -781,22 +788,25 @@ export function Library() {
         onMatchVndb={chooseSparkMatch}
         hasMatchesWaiting={sparkMatches.length > 0}
         onClose={() => {
-          setIsICloudModalOpen(false);
-          if (wantsSparkMatch.current) setVndbMatchQueue(sparkMatches);
-          setSparkMatches([]);
-          chooseSparkMatch(true);
+          if (sparkWindow.current.wantsMatch) setVndbMatchQueue(sparkMatches);
+          closeSparkWindow();
         }}
         onSuccess={async ({ hasFailures }) => {
+          const from = sparkWindow.current;
           const before = new Set(useLibraryStore.getState().games.map((g) => g.id));
           await fetchGames();
           const added = useLibraryStore.getState().games.filter((g) => !before.has(g.id) && !g.vndb_id);
+          if (from !== sparkWindow.current) {
+            // Closed while the library loaded. What waited until then is already in the queue.
+            if (from.wantsMatch && added.length > 0) setVndbMatchQueue((queue) => [...queue, ...added]);
+            return;
+          }
           const matches = [...sparkMatches, ...added];
-          if (hasFailures || matches.length === 0 || !wantsSparkMatch.current) {
+          if (hasFailures || matches.length === 0 || !from.wantsMatch) {
             setSparkMatches(matches);
             return;
           }
-          setSparkMatches([]);
-          setIsICloudModalOpen(false);
+          closeSparkWindow();
           setVndbMatchQueue(matches);
         }}
       />

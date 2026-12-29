@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Library } from './Library';
@@ -22,14 +22,17 @@ const NEW: Game = { ...OLD, id: 'new', title: 'Harbor of Glass' };
 const LINKED: Game = { ...OLD, id: 'linked', title: 'Quiet Orchard', vndb_id: 'v900001' };
 
 /** The library after **Copy saves only** in the Spark window has added two titles. */
-async function importFromSpark({ failed = [] as object[], matchVndb = true } = {}) {
+async function importFromSpark({ failed = [] as object[], matchVndb = true, reload = null as Promise<unknown> | null } = {}) {
   vi.spyOn(paths, 'isICloudSyncSupported').mockReturnValue(true);
   useUiPrefsStore.setState({ cloudSyncEnabled: true, cloudSyncPlatform: 'spark', cloudSyncPath: '' });
   useLibraryStore.setState({ games: [OLD] });
   let library = [OLD];
   const original = tauri.safeInvoke;
   const invoke = vi.spyOn(tauri, 'safeInvoke').mockImplementation((async (command: string, args?: Record<string, any>) => {
-    if (command === 'get_all_games') return library;
+    if (command === 'get_all_games') {
+      if (library.length > 1) await reload;
+      return library;
+    }
     if (command === 'scan_icloud_spark_games') {
       return [{ folder_name: 'HarborOfGlass', title: 'Harbor of Glass', engine: 'renpy', save_count: 1, latest_save_time: null,
         itch_url: null, already_in_library: false, is_installed: false, local_game_id: null, has_screenshot: false }];
@@ -46,7 +49,7 @@ async function importFromSpark({ failed = [] as object[], matchVndb = true } = {
   if (!matchVndb) fireEvent.click(await screen.findByRole('checkbox', { name: /on VNDB afterwards/ }));
   const copy = await screen.findByText('Copy saves only (1)');
   await act(async () => { fireEvent.click(copy); });
-  await waitFor(() => expect(useLibraryStore.getState().games).toHaveLength(3));
+  if (!reload) await waitFor(() => expect(useLibraryStore.getState().games).toHaveLength(3));
   return () => invoke.mock.calls.filter(([command]) => command === 'suggest_vndb_match').map(([, args]) => args?.gameId);
 }
 
@@ -78,5 +81,79 @@ it('goes by the box when the window closes, not when the import ran', async () =
   fireEvent.click(screen.getByRole('checkbox', { name: /on VNDB afterwards/ }));
   fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]);
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(lookedUp()).toEqual([]);
+});
+
+describe('when the window closes while the library is still loading', () => {
+  const spark = () => screen.queryByRole('dialog', { name: 'Import Spark saves' });
+  const box = () => screen.findByRole('checkbox', { name: /on VNDB afterwards/ });
+  const CLOSE: [string, () => void][] = [
+    ['X', () => fireEvent.click(spark()!.querySelector('.close-btn')!)],
+    ['Close', () => fireEvent.click(spark()!.querySelector('.cancel-btn')!)],
+    ['Escape', () => fireEvent.keyDown(document, { key: 'Escape' })],
+    ['a click outside', () => fireEvent.click(spark()!.parentElement!)],
+  ];
+  /** Import, and close before the library has loaded. `finish` lets it load, or fail to. */
+  const closeEarly = async (matchVndb: boolean, close: () => void, failed: object[] = []) => {
+    let finish!: { load: () => void; fail: (why: string) => void };
+    const reload = new Promise<void>((load, fail) => { finish = { load, fail }; });
+    const lookedUp = await importFromSpark({ matchVndb, reload, failed });
+    await waitFor(() => expect(spark()!.querySelector('.cancel-btn')).toBeEnabled());
+    close();
+    expect(spark()).toBeNull();
+    return { lookedUp, finish };
+  };
+  const settle = (act_: () => void) => act(async () => { act_(); await new Promise((done) => setTimeout(done, 20)); });
+
+  it.each(CLOSE)('sends VNDB nothing if the box was unticked: %s', async (_, close) => {
+    const { lookedUp, finish } = await closeEarly(false, close);
+    await settle(finish.load);
+    expect(useLibraryStore.getState().games).toHaveLength(3);
+    expect(screen.queryByRole('dialog', { name: 'Match on VNDB' })).toBeNull();
+
+    // Nor later: the next window starts ticked, but nothing of this import waits for it.
+    fireEvent.click(screen.getAllByRole('button', { name: /Spark/ })[0]);
+    expect(await box()).toBeChecked();
+    await settle(close);
+    expect(lookedUp()).toEqual([]);
+  });
+
+  it.each(CLOSE)('still looks new titles up if it was ticked: %s', async (_, close) => {
+    const { lookedUp, finish } = await closeEarly(true, close);
+    await settle(finish.load);
+    expect(await screen.findByRole('dialog', { name: 'Match on VNDB' })).toBeVisible();
+    expect(lookedUp()).toEqual(['new']);
+  });
+
+  it.each([[true, ['new']], [false, []]])('goes by the box also if something failed: %s', async (ticked, expected) => {
+    const { lookedUp, finish } = await closeEarly(ticked, CLOSE[0][1], [{ title: 'Silver Kite', saves_copied: false, reason: 'No room left.' }]);
+    await settle(finish.load);
+    expect(lookedUp()).toEqual(expected);
+  });
+
+  it('leaves a window alone that was opened since', async () => {
+    const { lookedUp, finish } = await closeEarly(false, CLOSE[0][1]);
+    fireEvent.click(screen.getAllByRole('button', { name: /Spark/ })[0]);
+    expect(await box()).toBeChecked();
+    await settle(finish.load);
+    expect(spark()).toBeVisible();
+    expect(lookedUp()).toEqual([]);
+  });
+
+  it.each([true, false])('looks nothing up if the library fails to load: %s', async (ticked) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { lookedUp, finish } = await closeEarly(ticked, CLOSE[0][1]);
+    await settle(() => finish.fail('database is locked'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(lookedUp()).toEqual([]);
+  });
+});
+
+it('starts ticked again for the next import', async () => {
+  const lookedUp = await importFromSpark({ matchVndb: false });
+  fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  fireEvent.click(screen.getAllByRole('button', { name: /Spark/ })[0]);
+  expect(await screen.findByRole('checkbox', { name: /on VNDB afterwards/ })).toBeChecked();
   expect(lookedUp()).toEqual([]);
 });
