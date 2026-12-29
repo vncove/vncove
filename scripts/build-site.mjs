@@ -33,16 +33,16 @@ export const SECTIONS = [
     pages: [
       { slug: 'index', title: 'Documentation', nav: 'Overview' },
       { slug: 'install', title: 'Download and install' },
-      { slug: 'first-library', title: 'Tutorial: your first library', nav: 'Your first library' },
+      { slug: 'first-library', title: 'Tutorial: put your visual novels in one library', nav: 'Your first library' },
     ],
   },
   {
     title: 'Tutorials',
     pages: [
-      { slug: 'renpy-on-mac', title: 'Tutorial: play a Windows Ren’Py game on a Mac', nav: 'Windows Ren’Py games on a Mac' },
+      { slug: 'renpy-on-mac', title: 'Tutorial: play Windows Ren’Py games on a Mac without Wine', nav: 'Windows Ren’Py games on a Mac' },
       { slug: 'backup-before-a-choice', title: 'Tutorial: back up before a big choice', nav: 'Back up before a choice' },
       { slug: 'chapter-updates', title: 'Tutorial: follow a game released in chapters', nav: 'Follow chapter releases' },
-      { slug: 'move-computers', title: 'Tutorial: move your progress to another computer', nav: 'Move to another computer' },
+      { slug: 'move-computers', title: 'Tutorial: move visual novel saves to another computer', nav: 'Move to another computer' },
     ],
   },
   {
@@ -61,7 +61,7 @@ export const SECTIONS = [
     title: 'Reference',
     pages: [
       { slug: 'engines', title: 'Engine compatibility' },
-      { slug: 'renpy-saves', title: 'Where Ren’Py games keep their saves', nav: 'Ren’Py save locations' },
+      { slug: 'renpy-saves', title: 'Where Ren’Py save files are on Windows, Mac and Linux', nav: 'Ren’Py save locations' },
       { slug: 'shortcuts', title: 'Keyboard shortcuts' },
       { slug: 'privacy', title: 'Privacy and network access' },
       { slug: 'troubleshooting', title: 'Troubleshooting' },
@@ -246,7 +246,7 @@ export function buildAll() {
     page({
       path: join(siteDir, 'index.html'),
       prefix: './',
-      title: 'VNCove · Visual novel library and launcher',
+      title: 'VNCove · Visual novel library for Windows, Mac and Linux',
       description: home.description,
       current: 'home',
       main: `  <main id="content">\n${fill(home.body, './')}\n  </main>`,
