@@ -1854,6 +1854,92 @@ pub fn choose_version(
     Ok((format!("{done} ({copied} file(s) updated)."), chosen))
 }
 
+/// The titles in the library, unless another one would sync `game`'s folder too.
+fn titles_beside(game: &Game, library: &[Game]) -> Result<Vec<String>, String> {
+    check_own_folder(game, library)?;
+    Ok(library.iter().map(|game| game.title.clone()).collect())
+}
+
+/// Saves the reader restored, which sync must treat as their latest choice.
+fn restored_saves(game: &Game, app_data: &Path) -> Result<Restored, String> {
+    if game.engine == "renpy" { super::history::restored(game, app_data) } else { Ok(Restored::new()) }
+}
+
+/// Everything **Sync all** does to a title's saves. Says which folder it synced with.
+/// The caller holds the title.
+pub fn sync_library_title(
+    game: &Game,
+    library: &[Game],
+    app_data: &Path,
+    custom_path: Option<String>,
+) -> Result<(SparkSyncResult, PathBuf), String> {
+    let titles = titles_beside(game, library)?;
+    if game.engine != "renpy" {
+        return Err("Only the saves of Ren’Py titles can be synced.".into());
+    }
+    super::history::require_closed(game)?;
+    super::check_save_folders(game, app_data)?;
+    super::history::protect(game, app_data, "Before sync")?;
+    let restored = restored_saves(game, app_data)?;
+    let removed = super::history::removed(game, app_data)?;
+    let places = super::places(game, app_data);
+    let spark_root = sync_root(custom_path)?
+        .ok_or("Could not locate iCloud Drive Spark folder. Please specify a folder in Settings.")?;
+    let remote_dir = resolve_spark_game_saves_dir(&spark_root, &game.title, &titles);
+    let result = sync_title(&places.files, &places.dirs, &remote_dir, &restored, &removed)?;
+    Ok((result, remote_dir))
+}
+
+/// What **Compare & sync** shows for a title. Changes none of its saves.
+pub fn compare_library_title(
+    game: &Game,
+    library: &[Game],
+    app_data: &Path,
+    custom_path: Option<String>,
+) -> Result<Vec<SparkSlotDiff>, String> {
+    let titles = titles_beside(game, library)?;
+    let core = crate::cores::get_by_str(&game.engine);
+    let ctx = crate::cores::SaveCtx::of(game, app_data);
+    let local_slots = core.list_slots(&ctx);
+    let files = ctx.files_with(&core.save_dirs(&ctx));
+    let restored = restored_saves(game, app_data)?;
+    let remote_dir = sync_root(custom_path)?
+        .map(|root| resolve_spark_game_saves_dir(&root, &game.title, &titles))
+        .unwrap_or_default();
+    Ok(diff_save_slots(&files, &local_slots, &remote_dir, &game.id, Some(app_data), &restored))
+}
+
+/// What the reader chose for one slot in **Compare & sync**. The caller holds the title.
+#[cfg(any(target_os = "macos", test))]
+pub fn resolve_library_slot(
+    game: &Game,
+    library: &[Game],
+    app_data: &Path,
+    custom_path: Option<String>,
+    slot: &str,
+    action: &str,
+) -> Result<String, String> {
+    let titles = titles_beside(game, library)?;
+    super::history::require_closed(game)?;
+    super::check_save_folders(game, app_data)?;
+    super::history::protect(game, app_data, "Before sync")?;
+    let places = super::places(game, app_data);
+    let spark_root = sync_root(custom_path)?.ok_or("Could not locate iCloud Drive Spark folder")?;
+    let remote_dir = resolve_spark_game_saves_dir(&spark_root, &game.title, &titles);
+    if action == "keep_both" {
+        return super::history::keep_both(game, app_data, &remote_dir, slot);
+    }
+    let made = !GameFiles::default().and(&spark_root).is_dir(&remote_dir);
+    if slot == "persistent" {
+        return Err("Gallery and endings stay on their original device.".into());
+    }
+    let (done, chosen) = choose_version(&places.files.clone().and(&remote_dir), &places.dirs, &remote_dir, slot, action)?;
+    if game.engine == "renpy" {
+        super::history::note_restored(game, app_data, &chosen)?;
+    }
+    Ok(if made { format!("{done} {}", new_folder_note(&remote_dir)) } else { done })
+}
+
 /// Copy a slot's files between two folders, and say which ones are there now and whether each had
 /// to be copied. What they replace is kept beside them.
 fn copy_slot(files: &GameFiles, from: &Path, to: &Path, slot: &str, side: &str) -> Result<Vec<(PathBuf, bool)>, String> {

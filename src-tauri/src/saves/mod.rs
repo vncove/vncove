@@ -472,6 +472,7 @@ mod tests {
     mod journey;
     mod order;
     mod safety;
+    mod spark;
     mod updates;
 
     /// Both folders of a test, as a title's own.

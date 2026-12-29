@@ -57,12 +57,12 @@ Check the rights to other people's work too:
 
 ## Spark sync
 
-Repeat these after a change to sync. Use a title you can lose, a Mac, and an iPhone or iPad. Note the versions of the app, both systems, Spark and Ren'Py. Back up both save folders outside iCloud Drive, and stop if you can't tell which title or folder is which.
+`npm run check:spark` takes under a minute once it is built and says PASS or FAIL. It needs a Mac, but no phone, iCloud or display. A small game in a real Ren'Py 8 and 7 makes saves on a stand-in for each device, VNCove's own code syncs them through a stand-in for Spark's folder, and Ren'Py opens the result. It covers both directions, quick saves and autosaves, the same save changed on both sides, conflict copies, cancelling, titles with similar names, and saves that are missing or have half arrived. The part without Ren'Py also runs with `cargo test`. After changing the check itself, run it with `-- --prove`, which breaks a copy of the code on purpose and fails if that goes unnoticed.
 
-1. Save on the Mac, close the game, sync and wait for iCloud. Load the save on the device. Repeat the other way, and after restarting both.
-2. Check quick saves and autosaves. Compare again: unchanged saves stay as they are, and a title with a similar name isn't touched.
-3. Change the same save on both sides. Cancel the comparison and check that both files are intact. Let each side win once, and restore the other from its conflict copy.
-4. Pull an older save from the device by hand and compare the bytes.
+Only the real app can show that iCloud Drive brings the files over and that Spark reads them. Repeat this by hand when the code that finds Spark's folder or names files in it has changed, or for a new major version of Spark, iOS or macOS. Use a title you can lose:
+
+1. Save on the Mac, close the game and use **Sync all**. When the save has arrived in Spark, load it.
+2. Save over it in Spark and close the game. When **Compare & sync** shows that Spark is ahead, use **Sync all** and load the save on the Mac.
 
 Record a slow iCloud sync separately from a wrong result. Leave personal paths, account details and save contents out of reports.
 
