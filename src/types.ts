@@ -759,6 +759,8 @@ export interface CommitImportRequest {
   itch_url?: string | null;
   patreon_url?: string | null;
   options: GameFeatureOptions;
+  /** The reader saw the titles it could be and said that it is none of them. */
+  is_another_game?: boolean;
 }
 
 export interface UpdateInstallRequest {
@@ -837,6 +839,17 @@ export interface ICloudDownloadProgress {
   title: string;
   percent: number;
   message: string;
+  /** Only a download can be stopped, and not the unpacking after it. */
+  can_cancel: boolean;
+}
+
+/** Which folder VNCove uses for the sync folder that the reader chose. */
+export interface SyncFolder {
+  path: string;
+  /** It is the `Saves` folder in the chosen one. */
+  is_inner: boolean;
+  /** The `Saves` folder has saves too, which VNCove does not see. */
+  unseen: string | null;
 }
 
 /** What copying from Spark did. */
@@ -846,6 +859,8 @@ export interface SparkPullReport {
   /** Games that were downloaded. */
   downloaded: number;
   failed: { title: string; saves_copied: boolean; reason: string }[];
+  /** The reader stopped it before the end. */
+  cancelled?: boolean;
 }
 
 /** Result of `estimate_game_script_length` (story text counted from the game's scripts). */
@@ -880,6 +895,8 @@ export interface BatchScanCandidate {
   matched_game_id: string | null;
   matched_game_title: string | null;
   match_reason: string | null;
+  /** The title that has only the saves of this game, for the reader to agree to. */
+  joins?: { id: string; title: string } | null;
   duplicate_in_batch: boolean;
   selected_by_default: boolean;
 }
@@ -906,6 +923,8 @@ export interface BatchImportItem {
   engine: string;
   version: string | null;
   is_zip: boolean;
+  /** The title with only saves that this is the game for, if the reader agreed to that. */
+  join_game_id?: string | null;
 }
 
 export interface BatchImportRequest {

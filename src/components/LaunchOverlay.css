@@ -192,6 +192,27 @@
   overflow-wrap: anywhere;
 }
 
+/* Red, so that readers see they still have to press it. The play icon says that it opens the game. */
+.launch-approve {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--danger);
+  color: var(--paper);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--fast);
+}
+
+.launch-approve:hover {
+  background: var(--danger-ink);
+}
+
 .launch-approval p {
   margin: 0;
 }

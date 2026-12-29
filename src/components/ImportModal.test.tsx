@@ -98,6 +98,21 @@ describe('ImportModal', () => {
     expect(await screen.findByText(/No matches found on VNDB/)).toBeInTheDocument();
   });
 
+  it.each([false, true])('passes on that the reader called it a different game (%s)', async (isAnother) => {
+    let request: CommitImportRequest | undefined;
+    vi.spyOn(tauriHook, 'safeInvoke').mockImplementation((async (command: string, args?: Record<string, any>) => {
+      if (command === 'analyze_source') return samplePreview;
+      if (command === 'find_import_matches') return isAnother ? [{ game: sampleGame, match_kind: 'title' }] : [];
+      if (command === 'commit_import') request = args?.request;
+      return sampleGame;
+    }) as typeof tauriHook.safeInvoke);
+    render(<ImportModal isOpen initialSourcePath={samplePreview.source_path} onClose={() => {}} onComplete={() => {}} />);
+    if (isAnother) fireEvent.click(await screen.findByRole('button', { name: /different game/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Fill in the details myself/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(request?.is_another_game).toBe(isAnother));
+  });
+
   it('says VNDB could not be reached instead of reporting no matches', async () => {
     const unreachable = 'VNDB couldn’t be reached. Check your connection and try again.';
     vi.spyOn(tauriHook, 'safeInvoke').mockImplementation((async (command: string) => {

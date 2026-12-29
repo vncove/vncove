@@ -1,0 +1,82 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { Library } from './Library';
+import type { Game } from '../types';
+import { MOCK_GAMES } from '../data/mockData';
+import { useLibraryStore } from '../stores/libraryStore';
+import { useUiPrefsStore } from '../stores/uiPrefsStore';
+import * as paths from '../utils/paths';
+import * as tauri from '../hooks/useTauri';
+
+vi.mock('@tauri-apps/api/event', () => ({ listen: async () => () => {} }));
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  useLibraryStore.setState(useLibraryStore.getInitialState());
+  useUiPrefsStore.setState(useUiPrefsStore.getInitialState());
+});
+
+const OLD: Game = { ...MOCK_GAMES[0], id: 'old', title: 'Paper Lighthouse', vndb_id: null };
+const NEW: Game = { ...OLD, id: 'new', title: 'Harbor of Glass' };
+const LINKED: Game = { ...OLD, id: 'linked', title: 'Quiet Orchard', vndb_id: 'v900001' };
+
+/** The library after **Copy saves only** in the Spark window has added two titles. */
+async function importFromSpark({ failed = [] as object[], matchVndb = true } = {}) {
+  vi.spyOn(paths, 'isICloudSyncSupported').mockReturnValue(true);
+  useUiPrefsStore.setState({ cloudSyncEnabled: true, cloudSyncPlatform: 'spark', cloudSyncPath: '' });
+  useLibraryStore.setState({ games: [OLD] });
+  let library = [OLD];
+  const original = tauri.safeInvoke;
+  const invoke = vi.spyOn(tauri, 'safeInvoke').mockImplementation((async (command: string, args?: Record<string, any>) => {
+    if (command === 'get_all_games') return library;
+    if (command === 'scan_icloud_spark_games') {
+      return [{ folder_name: 'HarborOfGlass', title: 'Harbor of Glass', engine: 'renpy', save_count: 1, latest_save_time: null,
+        itch_url: null, already_in_library: false, is_installed: false, local_game_id: null, has_screenshot: false }];
+    }
+    if (command === 'pull_all_icloud_spark_games') {
+      library = [OLD, NEW, LINKED];
+      return { copied: 2, downloaded: 0, failed };
+    }
+    if (command === 'suggest_vndb_match') return { extracted_title: '', query_titles: [], candidates: [], auto_linked_id: null };
+    return original(command, args).catch(() => null);
+  }) as typeof tauri.safeInvoke);
+  render(<MemoryRouter><Library /></MemoryRouter>);
+  fireEvent.click((await screen.findAllByRole('button', { name: /Spark/ }))[0]);
+  if (!matchVndb) fireEvent.click(await screen.findByRole('checkbox', { name: /on VNDB afterwards/ }));
+  const copy = await screen.findByText('Copy saves only (1)');
+  await act(async () => { fireEvent.click(copy); });
+  await waitFor(() => expect(useLibraryStore.getState().games).toHaveLength(3));
+  return () => invoke.mock.calls.filter(([command]) => command === 'suggest_vndb_match').map(([, args]) => args?.gameId);
+}
+
+it('looks up new titles on VNDB after a Spark import, and only those', async () => {
+  const lookedUp = await importFromSpark();
+  expect(await screen.findByRole('dialog', { name: 'Match on VNDB' })).toBeVisible();
+  expect(screen.queryByRole('dialog', { name: 'Import Spark saves' })).toBeNull();
+  expect(lookedUp()).toEqual(['new']);
+});
+
+it('keeps what failed on screen, and looks up the new titles after that', async () => {
+  const lookedUp = await importFromSpark({ failed: [{ title: 'Silver Kite', saves_copied: false, reason: 'No room left.' }] });
+  expect(await screen.findByRole('alert')).toHaveTextContent('No room left.');
+  expect(lookedUp()).toEqual([]);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]);
+  expect(await screen.findByRole('dialog', { name: 'Match on VNDB' })).toBeVisible();
+  expect(lookedUp()).toEqual(['new']);
+});
+
+it('sends VNDB nothing if the reader does not want it', async () => {
+  const lookedUp = await importFromSpark({ matchVndb: false });
+  expect(screen.queryByRole('dialog', { name: 'Match on VNDB' })).toBeNull();
+  expect(lookedUp()).toEqual([]);
+});
+
+it('goes by the box when the window closes, not when the import ran', async () => {
+  const lookedUp = await importFromSpark({ failed: [{ title: 'Silver Kite', saves_copied: true, reason: 'No download found.' }] });
+  await screen.findByRole('alert');
+  fireEvent.click(screen.getByRole('checkbox', { name: /on VNDB afterwards/ }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(lookedUp()).toEqual([]);
+});

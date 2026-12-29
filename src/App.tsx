@@ -20,6 +20,8 @@ import { useReportsStore } from './stores/reportsStore';
 import { featureOf } from './utils/interfaceErrors';
 import { applyTheme, useThemeStore } from './stores/themeStore';
 import { applyUiScale, useUiPrefsStore } from './stores/uiPrefsStore';
+import { useLibraryStore } from './stores/libraryStore';
+import type { Game } from './types';
 import { useAutoUpdateChecks } from './hooks/useAutoUpdateChecks';
 import { useRouteFocus } from './hooks/useRouteFocus';
 import { isTauri, safeInvoke } from './hooks/useTauri';
@@ -126,6 +128,8 @@ function App() {
     let cancelled = false;
     let unlistenWarning: (() => void) | undefined;
     let unlistenKept: (() => void) | undefined;
+    let unlistenNote: (() => void) | undefined;
+    let unlistenCover: (() => void) | undefined;
 
     if (isTauri()) {
       import('@tauri-apps/api/event').then(({ listen }) => {
@@ -134,6 +138,18 @@ function App() {
         }).then((un) => {
           if (cancelled) un();
           else unlistenWarning = un;
+        });
+        listen<string>('vncove-import-note', ({ payload }) => {
+          if (!cancelled) showToast(payload, 'info', { stays: true });
+        }).then((un) => {
+          if (cancelled) un();
+          else unlistenNote = un;
+        });
+        listen<Game>('vncove-cover-arrived', ({ payload }) => {
+          if (!cancelled) useLibraryStore.getState().showCover(payload);
+        }).then((un) => {
+          if (cancelled) un();
+          else unlistenCover = un;
         });
         listen<number>('vncove-files-kept', ({ payload }) => {
           if (!cancelled) showToast(filesKeptMessage(payload), 'info', { stays: true });
@@ -168,6 +184,8 @@ function App() {
       cancelled = true;
       unlistenWarning?.();
       unlistenKept?.();
+      unlistenNote?.();
+      unlistenCover?.();
       unlistenHelp?.();
       unlistenTour?.();
       unlistenImport?.();

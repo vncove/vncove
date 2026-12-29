@@ -81,7 +81,7 @@ fn push_folder_names(candidates: &mut Vec<(i32, String)>, reader: &Reader, game_
 }
 
 /// Whether a folder name only says which build is inside, such as `v1.2`, `1.0-pc` or `Release`.
-fn is_build_name(name: &str) -> bool {
+pub(crate) fn is_build_name(name: &str) -> bool {
     // Enough on their own.
     const BUILD: &[&str] = &[
         "pc", "mac", "macos", "osx", "win", "win32", "win64", "windows", "linux", "x86", "x64", "amd64", "arm64", "64bit",

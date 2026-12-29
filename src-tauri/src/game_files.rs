@@ -164,6 +164,7 @@ impl GameFiles {
         let mut at = root.trusted.clone();
         for name in plain_names(path, &inner)? {
             at.push(name);
+            crate::steps::count();
             match fs::symlink_metadata(&at) {
                 Ok(meta) if meta.file_type().is_symlink() => {
                     return Err(refused(&at, "is a link, and a game could have made it"));
@@ -202,6 +203,7 @@ impl GameFiles {
 
     /// Open a folder of the title. No step on the way there may be a link.
     fn folder(&self, dir: &Path) -> io::Result<Folder> {
+        crate::steps::count();
         let (root, inner) = self.place(dir)?;
         root.enter(&plain_names(dir, &inner)?)
     }

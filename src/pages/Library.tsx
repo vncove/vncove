@@ -86,6 +86,15 @@ export function Library() {
   const [showAllReading, setShowAllReading] = useState(false);
   const [checkingAll, setCheckingAll] = useState(false);
   const [isICloudModalOpen, setIsICloudModalOpen] = useState(false);
+  /** Titles from Spark to look up on VNDB, once the reader has closed the list of what failed. */
+  const [sparkMatches, setSparkMatches] = useState<Game[]>([]);
+  const [matchSpark, setMatchSpark] = useState(true);
+  /** The same choice, for work that is still going on when the reader changes it. */
+  const wantsSparkMatch = useRef(true);
+  const chooseSparkMatch = (wanted: boolean) => {
+    wantsSparkMatch.current = wanted;
+    setMatchSpark(wanted);
+  };
 
   const updateIds = useMemo(() => new Set(pendingUpdateIds), [pendingUpdateIds]);
 
@@ -768,9 +777,27 @@ export function Library() {
       />
       <ICloudPullModal
         isOpen={isICloudModalOpen && cloud.enabled && cloud.isSpark}
-        onClose={() => setIsICloudModalOpen(false)}
-        onSuccess={() => {
-          void fetchGames();
+        matchVndb={matchSpark}
+        onMatchVndb={chooseSparkMatch}
+        hasMatchesWaiting={sparkMatches.length > 0}
+        onClose={() => {
+          setIsICloudModalOpen(false);
+          if (wantsSparkMatch.current) setVndbMatchQueue(sparkMatches);
+          setSparkMatches([]);
+          chooseSparkMatch(true);
+        }}
+        onSuccess={async ({ hasFailures }) => {
+          const before = new Set(useLibraryStore.getState().games.map((g) => g.id));
+          await fetchGames();
+          const added = useLibraryStore.getState().games.filter((g) => !before.has(g.id) && !g.vndb_id);
+          const matches = [...sparkMatches, ...added];
+          if (hasFailures || matches.length === 0 || !wantsSparkMatch.current) {
+            setSparkMatches(matches);
+            return;
+          }
+          setSparkMatches([]);
+          setIsICloudModalOpen(false);
+          setVndbMatchQueue(matches);
         }}
       />
       {checkOpen && (

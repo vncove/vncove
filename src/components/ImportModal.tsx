@@ -139,6 +139,7 @@ export function ImportModal({
   // Every hook must run before the `if (!isOpen) return null` below: a hook declared after
   // it changes the hook count when the dialog opens, and React unmounts the whole app.
   const [upgradingDemo, setUpgradingDemo] = useState(false);
+  const [isAnotherGame, setIsAnotherGame] = useState(false);
 
   const busyRef = useRef(false);
   const sourceRevision = useRef(0);
@@ -156,6 +157,7 @@ export function ImportModal({
     setManualPath('');
     setPreview(null);
     setLibraryMatches([]);
+    setIsAnotherGame(false);
     setIdentityMode('choose');
     setCandidates([]);
     setBestMatchId(null);
@@ -328,6 +330,7 @@ export function ImportModal({
     try {
       const p = await safeInvoke<SourcePreview>('analyze_source', { path: trimmed });
       sourceRevision.current++;
+      setIsAnotherGame(false);
       setIdentityMode('choose');
       setCandidates([]);
       setBestMatchId(null);
@@ -423,6 +426,7 @@ export function ImportModal({
 
   const continueAsNewImport = () => {
     setLibraryMatches([]);
+    setIsAnotherGame(true);
     setIdentityMode('choose');
     setStep('identity');
   };
@@ -554,6 +558,7 @@ export function ImportModal({
         itch_url: itchUrl.trim() || null,
         patreon_url: patreonUrl.trim() || null,
         options,
+        is_another_game: isAnotherGame,
       };
       const game = await safeInvoke<Game>('commit_import', { request: req });
       setProgressPct(100);

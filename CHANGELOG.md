@@ -4,6 +4,33 @@ All notable changes to **VNCove** are recorded here. The format follows [Keep a 
 
 ## [Unreleased]
 
+Fixes for 0.9.1.
+
+### Spark (preview)
+
+- Choosing Spark’s top folder for sync finds the `Saves` folder inside. A folder that has games with saves itself is still used as it is, and VNCove says so if there are saves in both.
+- A game you add after its Spark saves joins the title that has them, instead of becoming a second one. VNCove copies and checks the saves first. If that fails, the title and the game’s folder stay as they were and VNCove says why. If a file can’t be put back, VNCove says where its copy is. Batch import shows which title a game would join, and you can untick it. If both have a different save in the same slot, both are kept, one of them under backups.
+- After an import, VNCove looks up the new titles on VNDB, unless you untick it.
+- The import window has one scroll bar instead of two.
+
+### Downloads
+
+- Downloads have a **Cancel** button in the Spark import window.
+- A download stops with an error after 45 seconds without data, or if it is far too slow or too large. A large download no longer fails just for taking long.
+- What an interrupted download leaves behind is cleared at the next start.
+
+### Library
+
+- A folder that is already in the library isn’t added again. Batch import says so and goes on with the rest.
+- Linking to VNDB no longer waits for a slow cover. It appears when it arrives.
+- Linking to VNDB fills in a title’s itch.io and Patreon pages if you haven’t entered any.
+- **Main menu** stays on one line on library cards.
+
+### Setup and opening games
+
+- The spoiler choice in the setup tour stays selected when Settings is open behind it.
+- **Open game** is red when VNCove asks before opening a game, so it is clear that you still have to press it.
+
 ## [0.9.0] - 2026-12-28
 
 The first public version, a public beta.

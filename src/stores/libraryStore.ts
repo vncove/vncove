@@ -26,6 +26,8 @@ interface LibraryState {
 
   fetchGames: () => Promise<void>;
   fetchPendingUpdates: () => Promise<void>;
+  /** Show a cover that was still loading when the title was linked to VNDB. */
+  showCover: (game: Pick<Game, 'id' | 'cover_image'>) => void;
   updateGame: (game: UpdateGame) => Promise<Game | null>;
   deleteGame: (id: string, deleteMode?: DeleteMode) => Promise<void>;
   clearError: () => void;
@@ -111,6 +113,9 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   pendingUpdateIds: [],
 
   clearError: () => set({ error: null }),
+
+  showCover: ({ id, cover_image }) =>
+    set({ games: get().games.map((g) => (g.id === id ? { ...g, cover_image } : g)) }),
 
   fetchPendingUpdates: async () => {
     try {
