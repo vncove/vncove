@@ -194,7 +194,14 @@ fn push_unique(out: &mut Vec<(i32, String)>, prio: i32, title: String) {
     out.push((prio, cleaned));
 }
 
+/// Control characters, and the ones that turn the direction of the text after them.
+fn hides_or_turns_text(c: char) -> bool {
+    (c.is_control() && !c.is_whitespace())
+        || matches!(c, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
 pub(crate) fn clean_title_value(s: &str) -> String {
+    let s = s.replace(hides_or_turns_text, "");
     let s = s
         .trim()
         .trim_matches(|c| c == '"' || c == '\'' || c == '“' || c == '”')
@@ -252,7 +259,7 @@ fn plist_string_value(xml: &str, key: &str) -> Option<String> {
 }
 
 fn title_from_readme(files: &GameFiles, path: &Path) -> Option<String> {
-    let text = files.read_to_string(path).ok()?;
+    let text = String::from_utf8(files.read_small(path)?).ok()?;
     let is_html = path
         .extension()
         .and_then(|e| e.to_str())
@@ -322,6 +329,7 @@ fn titles_and_version_in_zip(zip_path: &Path, reader: &Reader) -> (String, Vec<S
             let mut top_dirs: HashSet<String> = HashSet::new();
             let mut metadata_indices: Vec<(usize, &'static str)> = Vec::new();
             let count = archive.len();
+            let ini_files = crate::cores::placeholder::INI_FILES.map(str::to_ascii_lowercase);
 
             for i in 0..count {
                 let Ok(entry) = archive.by_index_raw(i) else {
@@ -401,6 +409,8 @@ fn titles_and_version_in_zip(zip_path: &Path, reader: &Reader) -> (String, Vec<S
                     metadata_indices.push((i, "info_plist"));
                 } else if lower.ends_with("/data/system.json") || lower == "data/system.json" {
                     metadata_indices.push((i, "rpgmaker_system"));
+                } else if parts.len() <= 2 && ini_files.contains(&file_name_lower) {
+                    metadata_indices.push((i, "rpgmaker_ini"));
                 } else if file_name_lower == "project.godot" && parts.len() <= 3 {
                     metadata_indices.push((i, "godot_project"));
                 } else if parts.len() <= 2
@@ -480,6 +490,11 @@ fn titles_and_version_in_zip(zip_path: &Path, reader: &Reader) -> (String, Vec<S
                             if let Some(t) = val.get("gameTitle").and_then(|v| v.as_str()) {
                                 push_unique(&mut candidates, 95, t.to_string());
                             }
+                        }
+                    }
+                    "rpgmaker_ini" => {
+                        if let Some(t) = crate::cores::placeholder::ini_title(&buf) {
+                            push_unique(&mut candidates, 95, t);
                         }
                     }
                     "godot_project" => {
@@ -1085,6 +1100,31 @@ define config.version = "1.3"
         assert_eq!(best, "Lantern Street");
         assert!(queries.iter().any(|q| q == "Lantern Street"));
         assert_eq!(version, Some("0.4.2".into()));
+    }
+
+    #[test]
+    fn an_older_rpg_maker_zip_is_named_by_its_ini() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("release_pack.zip");
+        let mut zip = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+        zip.start_file("build/Game.ini", zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(b"[Game]\r\nTitle=Paper Boat\r\n").unwrap();
+        zip.finish().unwrap();
+        assert_eq!(discover_title_and_version_zip(&path).0, "Paper Boat");
+
+        // One deeper belongs to something the game only comes with.
+        let path = tmp.path().join("release_pack_2.zip");
+        let mut zip = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+        zip.start_file("Quiet Orchard/tools/Game.ini", zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(b"[Game]\r\nTitle=Paper Boat\r\n").unwrap();
+        zip.finish().unwrap();
+        assert_eq!(discover_title_and_version_zip(&path).0, "Quiet Orchard");
+    }
+
+    #[test]
+    fn a_title_has_no_characters_that_hide_or_turn_text() {
+        assert_eq!(clean_title_value("\u{202e}\"Paper\u{7} \t\u{2066}Boat\u{2069}\"\0"), "Paper Boat");
+        assert_eq!(clean_title_value("\u{200f}\u{61c}קיץ é 紙の舟"), "קיץ é 紙の舟");
     }
 
     #[test]

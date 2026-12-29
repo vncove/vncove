@@ -36,6 +36,8 @@ strsim = "0.11"
 # Tauri uses it too. Finds Downloads and such under the names they have on this computer.
 dirs = "7"
 flate2 = "1"
+# Older games name themselves in the code page of the computer they were made on. reqwest uses it too.
+encoding_rs = "0.8"
 sha2 = "0.11"
 
 tempfile = "3"

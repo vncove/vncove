@@ -126,6 +126,8 @@ pub struct SuitedRuntime {
     pub path: Option<PathBuf>,
     /// VNCove can download one that does.
     pub in_catalog: bool,
+    /// The one to download, if none is registered: also not older than what the title was last played on.
+    pub download: Option<renpy_sdk::SdkDownload>,
     /// What the title was last played on, if that is why no registered runtime suits it: all of its
     /// series are older.
     pub newer_than_registered: Option<String>,
@@ -150,7 +152,10 @@ pub fn suited_runtime(game: &Game, app_data: &Path) -> SuitedRuntime {
     let in_catalog = core.match_host_runtime(version.as_deref(), None, &catalog).is_some();
     let only_older = path.is_none() && core.match_host_runtime(version.as_deref(), None, &registered).is_some();
     let newer_than_registered = game.last_sdk.clone().filter(|_| only_older);
-    SuitedRuntime { version, path, in_catalog, newer_than_registered }
+    let download = core.match_host_runtime(version.as_deref(), game.last_sdk.as_deref(), &catalog)
+        .filter(|_| path.is_none())
+        .and_then(|found| renpy_sdk::sdk_download(found.to_str()?));
+    SuitedRuntime { version, path, in_catalog, download, newer_than_registered }
 }
 
 /// Why a Windows game that [`needs_wine`] isn't opened, and what to do. An SDK runs it without
@@ -265,11 +270,16 @@ mod tests {
         install("8.5.3");
         let mut game = title(&path);
         let suited = |game: &Game| suited_runtime(game, &ad);
-        assert_eq!(suited(&game), SuitedRuntime { version: Some("7.3.5".into()), in_catalog: true, ..Default::default() });
+        let download = renpy_sdk::sdk_download("7.8.3");
+        assert!(download.is_some());
+        assert_eq!(suited(&game), SuitedRuntime { version: Some("7.3.5".into()), in_catalog: true, download, ..Default::default() });
+        // One that can't load the saves since isn't offered.
+        let ahead = Game { last_sdk: Some("7.9.0".into()), ..game.clone() };
+        assert_eq!(suited(&ahead).download, None);
         assert_eq!(needs_wine(&game, &ad), cfg!(target_os = "macos"));
 
         install("7.8.3");
-        let own = SuitedRuntime { version: Some("7.3.5".into()), path: Some(sdk("7.8.3")), in_catalog: true, newer_than_registered: None };
+        let own = SuitedRuntime { version: Some("7.3.5".into()), path: Some(sdk("7.8.3")), in_catalog: true, download: None, newer_than_registered: None };
         assert_eq!(suited(&game), own);
         assert!(!needs_wine(&game, &ad));
         assert_eq!(LaunchPlan::new(&game, &ad, None).unwrap().opts.auto_matched_sdk, Some(sdk("7.8.3")));

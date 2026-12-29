@@ -154,13 +154,6 @@ export const SPEEDRUN_RENPY_TWEAKS: RenpyTweaks = {
   offline_mode: false,
 };
 
-export const DEV_DEBUG_RENPY_TWEAKS: RenpyTweaks = {
-  ...DEFAULT_RENPY_TWEAKS,
-  developer_tools: true,
-  restore_rollback: true,
-  skip_unseen: true,
-};
-
 export function parseRenpyTweaks(raw?: string | null): RenpyTweaks {
   if (!raw) return { ...DEFAULT_RENPY_TWEAKS };
   try {
@@ -551,6 +544,8 @@ export interface SuitedRuntime {
   path: string | null;
   /** VNCove can download one that suits it. */
   in_catalog: boolean;
+  /** The SDK to download, if no registered one suits it. */
+  download?: { version: string; approx_mb: number } | null;
   /** What the title was last played on, if all registered SDKs of its series are older. */
   newer_than_registered?: string | null;
 }
@@ -881,7 +876,8 @@ export type BatchCandidateStatus =
   | 'already_installed'
   | 'update'
   | 'demo_upgrade'
-  | 'demo_companion';
+  | 'demo_companion'
+  | 'locked';
 
 export interface BatchScanCandidate {
   id: string;

@@ -48,6 +48,8 @@ function statusBadgeLabel(c: BatchScanCandidate): string {
       return 'Full version of demo';
     case 'demo_companion':
       return 'Demo';
+    case 'locked':
+      return 'Has a password';
     default:
       return c.status;
   }
@@ -266,6 +268,7 @@ export function BatchImportModal({
     let installedCount = 0;
     let lowCount = 0;
     for (const c of candidates) {
+      if (c.status === 'locked') continue;
       if (c.status === 'already_installed' || c.status === 'demo_companion') {
         installedCount++;
       } else if (c.status === 'update' || c.status === 'demo_upgrade') {
@@ -371,7 +374,7 @@ export function BatchImportModal({
   const selectVisible = () => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
-      for (const c of visibleCandidates) next.add(c.id);
+      for (const c of visibleCandidates) if (c.status !== 'locked') next.add(c.id);
       return next;
     });
   };
@@ -724,7 +727,7 @@ export function BatchImportModal({
               )}
 
               <ul className="batch-list" aria-label="Discovered titles">
-                {visibleCandidates.map((c) => {
+                {visibleCandidates.map((c, i) => {
                   const checked = selectedIds.has(c.id);
                   const displayTitle = titleOverrides[c.id] ?? c.title;
                   return (
@@ -736,6 +739,8 @@ export function BatchImportModal({
                         <input
                           type="checkbox"
                           checked={checked}
+                          disabled={c.status === 'locked'}
+                          aria-describedby={c.status === 'locked' ? `batch-reason-${i}` : undefined}
                           onChange={() => toggleOne(c.id)}
                           aria-label={`Select ${displayTitle}`}
                         />
@@ -774,7 +779,7 @@ export function BatchImportModal({
                             {c.relative_path}
                           </span>
                         </div>
-                        {c.match_reason && <p className="batch-row-reason">{c.match_reason}</p>}
+                        {c.match_reason && <p id={`batch-reason-${i}`} className="batch-row-reason">{c.match_reason}</p>}
                         {c.joins && (
                           <label className="batch-opt batch-row-join">
                             <input

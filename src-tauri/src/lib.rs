@@ -706,9 +706,10 @@ fn analyze_path(path: &Path) -> Result<SourcePreview, String> {
 
     if is_zip {
         let file = chosen::open(path).map_err(|e| e.to_string())?;
-        let archive = zip::ZipArchive::new(file)
+        let mut archive = zip::ZipArchive::new(file)
             .map_err(|_| scanner::DAMAGED_ZIP.to_string())?;
         if archive.is_empty() { return Err("This ZIP is empty. Choose a game archive.".into()); }
+        if scanner::is_locked_zip(&mut archive) { return Err(scanner::LOCKED_ZIP.into()); }
         // Lightweight preview without full extract: inspect zip entries for scripts, plists, and metadata
         let (title, query_titles, version) = scanner::title_extract::discover_title_and_version_zip(path);
         let engine = crate::cores::detect_engine_zip(path);
@@ -4014,7 +4015,7 @@ async fn download_renpy_sdk(
     let app2 = app.clone();
     let version = version.trim().to_string();
     tauri::async_runtime::spawn_blocking(move || {
-        renpy_sdk::download_sdk(&app2, &ad, &version)
+        renpy_sdk::download_sdk(|progress| { let _ = app2.emit("sdk-download-progress", &progress); }, &ad, &version)
     })
     .await
     .map_err(|e| format!("Download task failed: {e}"))?

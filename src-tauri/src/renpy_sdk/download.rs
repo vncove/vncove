@@ -7,7 +7,6 @@ use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter};
 use zip::ZipArchive;
 
 use super::catalog::{download_url_for, is_allowed_version, sha256_for};
@@ -24,12 +23,8 @@ pub struct DownloadProgress {
     pub message: String,
 }
 
-fn emit(app: &AppHandle, ev: DownloadProgress) {
-    let _ = app.emit("sdk-download-progress", &ev);
-}
-
 /// Download a curated SDK version into managed storage and return its record.
-pub fn download_sdk(app: &AppHandle, app_data: &Path, version: &str) -> Result<RenpySdk, String> {
+pub fn download_sdk(emit: impl Fn(DownloadProgress), app_data: &Path, version: &str) -> Result<RenpySdk, String> {
     if !is_allowed_version(version) {
         return Err(format!(
             "Version {version} is not in VNCove’s curated catalog. Add a folder manually if you need another build."
@@ -48,7 +43,8 @@ pub fn download_sdk(app: &AppHandle, app_data: &Path, version: &str) -> Result<R
     let dest_name = format!("renpy-{version}");
     let dest = root.join(&dest_name);
     if dest.exists() && find_launcher(&dest).is_some() {
-        return Err(format!("Ren’Py {version} is already installed."));
+        // The reader can ask twice, in Settings and where a game needs it. The second one waits above.
+        return Ok(super::sdk_from_path(&dest));
     }
     // Clean partial install
     if dest.exists() {
@@ -64,7 +60,6 @@ pub fn download_sdk(app: &AppHandle, app_data: &Path, version: &str) -> Result<R
     let url = download_url_for(version);
 
     emit(
-        app,
         DownloadProgress {
             version: version.into(),
             phase: "download".into(),
@@ -111,7 +106,6 @@ pub fn download_sdk(app: &AppHandle, app_data: &Path, version: &str) -> Result<R
         if done.saturating_sub(last_emit) > 2 * 1024 * 1024 || done == total {
             last_emit = done;
             emit(
-                app,
                 DownloadProgress {
                     version: version.into(),
                     phase: "download".into(),
@@ -142,7 +136,6 @@ pub fn download_sdk(app: &AppHandle, app_data: &Path, version: &str) -> Result<R
     }
 
     emit(
-        app,
         DownloadProgress {
             version: version.into(),
             phase: "extract".into(),
@@ -188,7 +181,6 @@ pub fn download_sdk(app: &AppHandle, app_data: &Path, version: &str) -> Result<R
     }
 
     emit(
-        app,
         DownloadProgress {
             version: version.into(),
             phase: "done".into(),
@@ -289,6 +281,18 @@ mod tests {
         const ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
         assert!(check_sha256(Sha256::new_with_prefix("abc"), ABC).is_ok());
         assert!(check_sha256(Sha256::new_with_prefix("abd"), ABC).is_err());
+    }
+
+    #[test]
+    fn an_sdk_that_is_already_there_is_used() {
+        let data = tempfile::tempdir().unwrap();
+        let sdk = sdks_root(data.path()).join("renpy-8.5.3");
+        fs::create_dir_all(&sdk).unwrap();
+        for launcher in ["renpy.sh", "renpy.exe"] {
+            fs::write(sdk.join(launcher), "x").unwrap();
+        }
+        let found = download_sdk(|_| panic!("nothing to download"), data.path(), "8.5.3").unwrap();
+        assert_eq!(found.path, sdk.to_string_lossy());
     }
 
     /// `VNCOVE_SDK_ZIP_DIR=<folder with 8.5.3.zip, …> cargo test official_sdk -- --ignored`

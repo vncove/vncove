@@ -333,6 +333,10 @@ pub fn resolve_game_root(extracted: &Path) -> PathBuf {
 
     // If we only have weak scores, try single non-junk child
     if best_score < 50 {
+        // A program here needs the folders beside it.
+        if batch::has_launchable_file(extracted) {
+            return extracted.to_path_buf();
+        }
         let mut children = files.items(extracted);
         children.retain(|item| item.is_dir() && !is_junk_name(&item.name()));
         if children.len() == 1 {
@@ -452,9 +456,17 @@ pub(crate) fn read_capped(from: impl io::Read, max: u64) -> Option<Vec<u8>> {
 pub const DAMAGED_ZIP: &str =
     "This ZIP is damaged or incomplete. Download it again or choose an extracted folder.";
 
-/// Shown for an archive with a password or a kind of compression that can't be unpacked here.
+/// Shown for an archive with a kind of compression that can't be unpacked here.
 pub const UNREADABLE_ZIP: &str =
     "VNCove can’t open this ZIP. Extract it yourself and choose the folder instead.";
+
+pub const LOCKED_ZIP: &str =
+    "This ZIP has a password. Extract it yourself and choose the folder instead.";
+
+/// Whether any file in the ZIP needs a password. Reads only the index.
+pub fn is_locked_zip<R: io::Read + io::Seek>(archive: &mut ZipArchive<R>) -> bool {
+    (0..archive.len()).any(|i| archive.by_index_raw(i).is_ok_and(|entry| entry.encrypted()))
+}
 
 fn entry_error(error: zip::result::ZipError) -> String {
     use zip::result::ZipError;
@@ -523,6 +535,9 @@ where
     let total = archive.len() as u64;
     if total == 0 {
         return Err("Zip archive is empty".into());
+    }
+    if is_locked_zip(&mut archive) {
+        return Err(LOCKED_ZIP.into());
     }
     let mut budget = UnpackBudget::with_base(base, archive_bytes, archive.len())?;
 
@@ -838,11 +853,14 @@ mod tests {
         // A password, and a compression method that can't be read. Both the entry's header and
         // the index say which.
         let index = good.windows(4).position(|w| w == b"PK\x01\x02").unwrap();
-        for (local, central, value) in [(6, 8, 1), (8, 10, 1)] {
+        for (local, central, value, reason) in [(6, 8, 1, LOCKED_ZIP), (8, 10, 1, UNREADABLE_ZIP)] {
             let mut other = good.clone();
             other[local] |= value;
             other[index + central] |= value;
-            assert_eq!(import(&other), UNREADABLE_ZIP);
+            assert_eq!(import(&other), reason);
+            // The import window says so as soon as the file is chosen.
+            let chosen = crate::analyze_path(&zip_path);
+            assert_eq!(chosen.err().as_deref(), (reason == LOCKED_ZIP).then_some(LOCKED_ZIP));
         }
     }
 
@@ -1031,6 +1049,60 @@ mod tests {
     }
 
     // A folder that only has an `.app` name is still a wrapper to descend through.
+    #[test]
+    fn a_program_keeps_the_folder_beside_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        for (name, program) in [("Paper Boat", "Paper Boat.exe"), ("Quiet Orchard", "start.sh")] {
+            let game = tmp.path().join(name);
+            fs::create_dir_all(game.join("assets")).unwrap();
+            fs::write(game.join(program), "x").unwrap();
+            // A tool the game comes with.
+            fs::write(game.join("assets/viewer.exe"), "x").unwrap();
+            assert_eq!(resolve_game_root(&game), game);
+            // A folder that only wraps the game is still left out.
+            let wrapper = tmp.path().join(format!("{name} wrapper"));
+            fs::create_dir_all(&wrapper).unwrap();
+            fs::rename(&game, wrapper.join(name)).unwrap();
+            fs::write(wrapper.join("readme.txt"), "x").unwrap();
+            assert_eq!(resolve_game_root(&wrapper), wrapper.join(name));
+        }
+        // Whether the system can start it here doesn't matter.
+        for program in ["Some Game.arm64", "Some Game.x86_64", "Crash Course.exe", "Reinstalled.exe", "The Last Install.exe", "The Installer.exe"] {
+            // The folder doesn’t have to share the name.
+            let game = tmp.path().join(format!("release {program}"));
+            fs::create_dir_all(game.join("assets")).unwrap();
+            fs::write(game.join(program), "x").unwrap();
+            assert_eq!(resolve_game_root(&game), game);
+        }
+    }
+
+    #[test]
+    fn an_installer_beside_a_game_is_not_the_game() {
+        for helper in ["install.exe", "Font Installer.exe", "install.sh", "Install_Fonts.exe", "setup.exe", "._Real Game.exe",
+            "uninstallzebra.exe", "vcredistx86.exe", "unins000.exe", "crashrpt.exe", "oalinst_redist.exe"] {
+            let tmp = tempfile::tempdir().unwrap();
+            let (pack, game) = (tmp.path().join("Pack"), tmp.path().join("Pack/Real Game"));
+            for dir in ["assets", "lib"] {
+                fs::create_dir_all(game.join(dir)).unwrap();
+            }
+            fs::write(game.join("Real Game.exe"), "x").unwrap();
+            fs::write(pack.join(helper), "x").unwrap();
+            assert_eq!(resolve_game_root(&pack), game, "{helper}");
+            assert_eq!(crate::cores::host::find_windows_exe(&game), Some(game.join("Real Game.exe")));
+            // Also if another folder is around the game.
+            let wrapped = tempfile::tempdir().unwrap();
+            fs::create_dir_all(wrapped.path().join("outer/inner/Real Game")).unwrap();
+            fs::write(wrapped.path().join("outer/inner/Real Game/Real Game.exe"), "x").unwrap();
+            fs::write(wrapped.path().join(helper), "x").unwrap();
+            assert_eq!(resolve_game_root(wrapped.path()), wrapped.path().join("outer/inner/Real Game"), "{helper}");
+            // Batch import offers the same folder.
+            let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let found = batch::discover_batch_sources(&[tmp.path().to_path_buf()], &[], "scan", &cancel, |_| {}, |_| {});
+            let found: Vec<_> = found.candidates.iter().map(|c| PathBuf::from(&c.source_path)).collect();
+            assert_eq!(found, [game], "{helper}");
+        }
+    }
+
     #[test]
     fn resolve_descends_through_folder_named_like_an_app() {
         let tmp = tempfile::tempdir().unwrap();

@@ -92,6 +92,9 @@ describe('Journal Page', () => {
     });
 
     expect(screen.getByText('This week')).toBeInTheDocument();
+    for (const once of ['Today’s reading', 'Reading streak', 'Total playtime']) {
+      expect(screen.getAllByText(once)).toHaveLength(1);
+    }
     expect(screen.getByRole('heading', { name: 'Reading activity' })).toBeInTheDocument();
     expect(screen.getByText('of 90 days')).toBeInTheDocument();
     expect(screen.getByLabelText(/Reading activity heatmap/i)).toBeInTheDocument();

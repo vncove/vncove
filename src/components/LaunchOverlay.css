@@ -92,8 +92,8 @@
   height: 7px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
-  animation: launch-breathe 1.8s ease-in-out infinite;
+  /* Still, like the other marks of a running game: moving ones keep the computer busy throughout. */
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
 .launch-reading-hud {
@@ -355,18 +355,6 @@
   }
 }
 
-@keyframes launch-breathe {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
-    opacity: 1;
-  }
-  50% {
-    box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 0%, transparent);
-    opacity: 0.85;
-  }
-}
-
 @keyframes launch-tip-in {
   from {
     opacity: 0;
@@ -410,8 +398,7 @@
   .launch-overlay,
   .launch-panel,
   .launch-tip,
-  .launch-pulse span,
-  .launch-alive-dot {
+  .launch-pulse span {
     animation: none !important;
   }
 }

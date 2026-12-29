@@ -237,7 +237,7 @@ pub fn ensure_helper(app_data: &Path) -> Result<PathBuf, String> {
                 .map_err(|e| format!("swiftc failed: {e}"))?;
             if !status2.success() {
                 return Err(
-                    "Could not build Apple Translate helper. macOS 15+, Xcode, and language packs are required."
+                    "Couldn’t set up Apple Translate. It needs macOS 15 or later and Apple’s Command Line Tools. To install them, run xcode-select --install in Terminal."
                         .into(),
                 );
             }

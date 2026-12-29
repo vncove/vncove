@@ -7,7 +7,7 @@
 mod catalog;
 mod download;
 
-pub use catalog::{catalog_entries, catalog_versions, SdkCatalogEntry, SdkTier};
+pub use catalog::{catalog_entries, catalog_versions, sdk_download, SdkCatalogEntry, SdkDownload, SdkTier};
 pub use download::{download_sdk, DownloadProgress};
 
 use serde::Serialize;

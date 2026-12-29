@@ -5,11 +5,12 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
+use crate::cores::host::is_helper_program;
 use crate::db::Game;
 use crate::engine::Engine;
 use crate::game_files::{chosen, GameFiles};
 use crate::scanner::{
-    detect_engine, is_app_bundle, is_junk_name, resolve_game_root, title_extract,
+    detect_engine, is_app_bundle, is_junk_name, is_locked_zip, resolve_game_root, title_extract, LOCKED_ZIP,
 };
 
 /// Maximum directory depth when recursively scanning a root folder.
@@ -27,7 +28,7 @@ pub struct BatchScanCandidate {
     pub query_titles: Vec<String>,
     /// "high" for recognized engines or .app bundles, "low" for generic executable folders.
     pub confidence: String,
-    /// "new" | "already_installed" | "update" | "demo_upgrade" | "demo_companion"
+    /// "new" | "already_installed" | "update" | "demo_upgrade" | "demo_companion" | "locked"
     pub status: String,
     pub matched_game_id: Option<String>,
     pub matched_game_title: Option<String>,
@@ -96,42 +97,45 @@ fn is_skip_dir_name(name: &str) -> bool {
     )
 }
 
-fn has_launchable_file(dir: &Path) -> bool {
-    for item in GameFiles::title(dir).items(dir).iter().filter(|item| item.is_file()) {
-        let p = item.path();
-        let ext = p
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("")
-            .to_ascii_lowercase();
-        if matches!(ext.as_str(), "exe" | "sh" | "x86_64" | "appimage") {
-            let stem = p
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .unwrap_or("")
-                .to_ascii_lowercase();
-            // Skip obvious uninstallers / crash handlers / redistributables
-            if stem.contains("unins")
-                || stem.contains("crash")
-                || stem.contains("redist")
-                || stem.contains("setup")
-                || stem.contains("dxsetup")
-            {
-                continue;
-            }
-            return true;
-        }
-    }
-    false
+/// Whether a folder that no engine recognizes is a game by the program in it. A program with a name
+/// like `install.exe` or `Crash Course.exe` can be either, so it counts unless a game is further in.
+pub(super) fn has_launchable_file(dir: &Path) -> bool {
+    let is_clear = |program: &PathBuf| {
+        let name = program.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+        !["install", "unins", "crash", "redist"].iter().any(|part| name.contains(part))
+    };
+    let programs = programs_in(dir);
+    programs.iter().any(is_clear) || (!programs.is_empty() && !child_dirs(dir).iter().any(|child| holds_program(child)))
+}
+
+fn programs_in(dir: &Path) -> Vec<PathBuf> {
+    let mut programs: Vec<PathBuf> = GameFiles::title(dir).items(dir).iter().filter(|item| item.is_file()).map(|item| item.path()).collect();
+    programs.retain(|path| {
+        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+        matches!(ext.as_str(), "exe" | "sh" | "x86_64" | "arm64" | "appimage") && !is_helper_program(path)
+    });
+    programs
+}
+
+fn child_dirs(dir: &Path) -> Vec<PathBuf> {
+    let items = GameFiles::title(dir).items(dir);
+    items.iter().filter(|item| item.is_dir() && !is_junk_name(&item.name())).map(|item| item.path()).collect()
+}
+
+/// Whether there is a program in this folder, or in the one that it only wraps.
+fn holds_program(dir: &Path) -> bool {
+    !programs_in(dir).is_empty() || matches!(child_dirs(dir).as_slice(), [only] if holds_program(only))
 }
 
 /// Check whether any immediate child directory is itself a recognized game or app bundle.
 /// Used so a parent folder that happens to contain a loose helper `.exe` doesn't swallow
 /// multiple real games underneath it.
 fn has_game_child_dir(dir: &Path) -> bool {
+    let is_game = detect_engine(dir) != Engine::Other;
     for item in GameFiles::title(dir).items(dir).iter().filter(|item| item.is_dir()) {
         let p = item.path();
-        if is_skip_dir_name(&item.name()) {
+        // Browser games keep their pages in `www`, which looks like a game by itself.
+        if is_skip_dir_name(&item.name()) || (is_game && item.name().eq_ignore_ascii_case("www")) {
             continue;
         }
         if is_app_bundle(&p) || detect_engine(&p) != Engine::Other {
@@ -325,8 +329,12 @@ fn build_zip_candidate(
     } else {
         "low"
     };
-    let (status, matched_game_id, matched_game_title, match_reason) =
-        index.classify(zip_path, &title, version.as_deref());
+    let locked = chosen::open(zip_path).ok().and_then(|file| zip::ZipArchive::new(file).ok()).is_some_and(|mut zip| is_locked_zip(&mut zip));
+    let (status, matched_game_id, matched_game_title, match_reason) = if locked {
+        ("locked".into(), None, None, Some(LOCKED_ZIP.into()))
+    } else {
+        index.classify(zip_path, &title, version.as_deref())
+    };
     // ZIPs explicitly dropped or inside a VN folder are usually intentional; select high-confidence new zips by default.
     let selected_by_default = status == "new" && confidence == "high";
     BatchScanCandidate {
@@ -587,7 +595,7 @@ where
         }
     }
 
-    // Sort: new high-confidence first, then updates/demo upgrades, then low-confidence, then already installed
+    // Sort: new high-confidence first, then updates/demo upgrades, then low-confidence, then already installed or locked
     candidates.sort_by(|a, b| {
         let rank = |c: &BatchScanCandidate| -> u8 {
             match (c.status.as_str(), c.confidence.as_str()) {
@@ -739,6 +747,61 @@ mod tests {
         assert!(titles.contains(&"Beta Quest"), "titles={titles:?}");
         assert!(summary.candidates.iter().any(|c| c.is_zip && c.engine == "renpy"));
         assert!(summary.candidates.iter().all(|c| c.selected_by_default));
+    }
+
+    #[test]
+    fn a_game_is_offered_whole_and_not_its_www_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        let game = temp.path().join("Paper Boat");
+        make_rpgmaker_game(&game, "Paper Boat");
+        fs::write(game.join("Game.exe"), "x").unwrap();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let found = |root: &Path| {
+            let found = discover_batch_sources(&[root.to_path_buf()], &[], "scan", &cancel, |_| {}, |_| {});
+            found.candidates.into_iter().map(|c| PathBuf::from(c.source_path)).collect::<Vec<_>>()
+        };
+        assert_eq!(found(&game), [game.clone()]);
+        assert_eq!(found(temp.path()), [game.clone()]);
+        assert!(!is_multi_game_folder(&game));
+
+        // In a folder that is no game itself, one called `www` is like any other.
+        let site = temp.path().join("site/pages");
+        make_renpy_game(&site.join("www"), "Quiet Orchard");
+        fs::write(site.join("server.exe"), "x").unwrap();
+        assert_eq!(found(&temp.path().join("site")), [site.join("www")]);
+    }
+
+    #[test]
+    fn a_zip_with_a_password_is_marked_and_never_chosen() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("Paper Boat.zip");
+        let mut zip = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+        for name in ["Paper Boat/game/script.rpyc", "Paper Boat/renpy/common.rpy"] {
+            zip.start_file(name, SimpleFileOptions::default()).unwrap();
+            zip.write_all(b"x").unwrap();
+        }
+        zip.finish().unwrap();
+        let scan = || {
+            let cancel = Arc::new(AtomicBool::new(false));
+            discover_batch_sources(std::slice::from_ref(&path), &[], "scan", &cancel, |_| {}, |_| {}).candidates.remove(0)
+        };
+        let open = scan();
+        assert_eq!((open.status.as_str(), open.selected_by_default), ("new", true));
+
+        // Both the header of each file and the index say that it is encrypted.
+        let mut bytes = fs::read(&path).unwrap();
+        for i in 0..bytes.len() - 4 {
+            match &bytes[i..i + 4] {
+                b"PK\x03\x04" => bytes[i + 6] |= 1,
+                b"PK\x01\x02" => bytes[i + 8] |= 1,
+                _ => {}
+            }
+        }
+        fs::write(&path, bytes).unwrap();
+        let locked = scan();
+        assert_eq!((locked.status.as_str(), locked.selected_by_default), ("locked", false));
+        assert_eq!(locked.match_reason.as_deref(), Some(crate::scanner::LOCKED_ZIP));
+        assert_eq!(locked.title, "Paper Boat");
     }
 
     #[test]

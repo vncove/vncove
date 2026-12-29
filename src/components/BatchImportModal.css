@@ -244,6 +244,7 @@
   color: var(--ink-faint);
 }
 
+.batch-status-badge.status-locked,
 .batch-status-badge.status-dup {
   background: var(--danger-soft);
   color: var(--danger-ink);

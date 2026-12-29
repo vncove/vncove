@@ -271,6 +271,32 @@ describe('BatchImportModal', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('marks a ZIP with a password, which can’t be chosen', async () => {
+    const reason = 'This ZIP has a password. Extract it yourself and choose the folder instead.';
+    let request: BatchImportRequest | undefined;
+    vi.spyOn(tauriHook, 'safeInvoke').mockImplementation(async (cmd, args) => {
+      if (cmd === 'scan_batch_sources') {
+        const locked = { ...sampleCandidates[0], id: '/vns/paper boat.zip', title: 'Paper Boat', is_zip: true, status: 'locked' as const, match_reason: reason, selected_by_default: false };
+        return { scanId: String(args?.scanId), candidates: [sampleCandidates[0], locked], unsupportedArchives: [], scannedDirs: 1, cancelled: false } as any;
+      }
+      if (cmd === 'commit_batch_import') {
+        request = args?.request as BatchImportRequest;
+        return { importedGames: [], failures: [], cancelled: false, vndbEnrichmentStarted: false } as any;
+      }
+      return null;
+    });
+    render(<BatchImportModal isOpen initialPaths={['/vns']} onClose={() => {}} onComplete={() => {}} />);
+    const box = await screen.findByRole('checkbox', { name: 'Select Paper Boat' });
+    expect(box).toBeDisabled();
+    expect(box).toHaveAccessibleDescription(reason);
+    expect(screen.getByText('Has a password')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'All (2)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'New (1)' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Select visible' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add 1 title' }));
+    await waitFor(() => expect(request?.items.map((item) => item.title)).toEqual([sampleCandidates[0].title]));
+  });
+
   it.each([true, false])('adds a game to a title with only saves if the reader agrees (%s)', async (agrees) => {
     let request: BatchImportRequest | undefined;
     vi.spyOn(tauriHook, 'safeInvoke').mockImplementation(async (cmd, args) => {

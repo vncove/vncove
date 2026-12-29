@@ -20,6 +20,7 @@ import { PrivacySettings } from '../components/PrivacySettings';
 import { formatCheckTime as formatLastCheck } from '../utils/libraryFilter';
 import packageJson from '../../package.json';
 import { SyncFolderNote } from '../components/SyncFolderNote';
+import { onSdkProgress } from '../utils/sdkDownload';
 import './Settings.css';
 
 function tierLabel(tier: RenpySdkCatalogEntry['tier']): string {
@@ -154,37 +155,7 @@ export function Settings() {
     }
   }, [hash, linkKey, catalogLoaded]);
 
-  useEffect(() => {
-    if (!isTauri()) return;
-    let unlisten: (() => void) | undefined;
-    let cancelled = false;
-    (async () => {
-      try {
-        const { listen } = await import('@tauri-apps/api/event');
-        const un = await listen<{
-          version: string;
-          phase: string;
-          done: number;
-          total: number;
-          message: string;
-        }>('sdk-download-progress', (event) => {
-          const p = event.payload;
-          if (!p) return;
-          const pct =
-            p.total > 0 ? Math.min(100, Math.round((p.done / p.total) * 100)) : null;
-          setDownloadProgress({ message: p.message, pct });
-        });
-        if (cancelled) un();
-        else unlisten = un;
-      } catch {
-        /* browser */
-      }
-    })();
-    return () => {
-      cancelled = true;
-      unlisten?.();
-    };
-  }, []);
+  useEffect(() => onSdkProgress(setDownloadProgress), []);
 
   const handleBrowse = async () => {
     if (!isTauri()) {

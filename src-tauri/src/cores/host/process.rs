@@ -1021,13 +1021,29 @@ pub fn find_windows_exe(game_path: &Path) -> Option<PathBuf> {
 }
 
 pub fn find_first_exe(game_path: &Path) -> Option<PathBuf> {
+    let items = GameFiles::title(game_path).items(game_path);
+    let programs: Vec<PathBuf> = items.iter().map(|item| item.path()).filter(|path| path.extension().is_some_and(|kind| kind.eq_ignore_ascii_case("exe"))).collect();
+    first_program(&programs).cloned()
+}
+
+/// The first program that isn't there only to help. One that is called just `install` or `unins000`
+/// comes last, because no game is. Other names stay in order, so that a title keeps its program.
+fn first_program(programs: &[PathBuf]) -> Option<&PathBuf> {
+    let is_plain_installer = |path: &Path| {
+        let stem = path.file_stem().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+        ["install", "installer", "unins"].contains(&stem.trim_end_matches(|c: char| c.is_ascii_digit()))
+    };
+    let mut games = programs.iter().filter(|path| !is_helper_program(path));
+    let first = games.clone().next()?;
+    games.find(|path| !is_plain_installer(path)).or(Some(first))
+}
+
+/// Whether a program sets a game up, removes it or watches it, or is a file that macOS left there.
+/// It is never opened, and never makes a folder a game. Import and opening both go by this.
+pub(crate) fn is_helper_program(path: &Path) -> bool {
     const HELPERS: &[&str] = &["uninstall", "setup", "crashhandler", "crashpad", "vc_redist", "vcredist"];
-    let mut items = GameFiles::title(game_path).items(game_path).into_iter();
-    items.find_map(|item| {
-        let name = item.name().to_ascii_lowercase();
-        let wanted = name.ends_with(".exe") && !HELPERS.iter().any(|helper| name.contains(helper));
-        Some(item.path()).filter(|path| wanted && !is_mac_leftover(path))
-    })
+    let name = path.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+    is_mac_leftover(path) || HELPERS.iter().any(|helper| name.contains(helper))
 }
 
 /// Locate Wine / wine64 / CrossOver / Game Porting Toolkit style binaries.
@@ -1157,6 +1173,60 @@ fn find_linux_binary(game_path: &Path) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    /// What 0.9.0 opened. A title that opens the right program must go on doing so.
+    fn opened_by_0_9_0(programs: &[PathBuf]) -> Option<&PathBuf> {
+        const HELPERS: &[&str] = &["uninstall", "setup", "crashhandler", "crashpad", "vc_redist", "vcredist"];
+        programs.iter().find(|path| {
+            let name = path.file_name().unwrap().to_str().unwrap().to_ascii_lowercase();
+            !HELPERS.iter().any(|helper| name.contains(helper)) && !name.starts_with("._")
+        })
+    }
+
+    #[test]
+    fn a_title_opens_the_same_program_as_in_0_9_0() {
+        /// The only names that now give way to another program: no game is called just that.
+        const GIVES_WAY: &[&str] = &["install.exe", "INSTALL.EXE", "Installer.exe", "install2.exe", "unins000.exe", "unins001.exe"];
+        const NAMES: &[&str] = &[
+            "Zebra.exe", "Paper Boat.exe", "paperboat.exe", "PaperBoat-32.exe", "Game.exe", "nw.exe", "Launcher.exe", "config.exe",
+            "notification_helper.exe", "Crash.exe", "Crash Course.exe", "Crash Pad.exe", "Crash Reporter.exe", "CrashDumper.exe",
+            "crashrpt.exe", "CrashReportClient.exe", "UnityCrashHandler64.exe", "unitycrashhandler32.exe", "crashpad_handler.exe",
+            "uninstall.exe", "uninstallzebra.exe", "Uninstall Zebra.exe", "ZebraUninstaller.exe", "Uninstalled.exe", "uninst.exe",
+            "Uninspired.exe", "vcredistx64.exe", "vcredist_x86.exe", "VC_redist.x64.exe", "redist.exe", "Redistribution Day.exe",
+            "setup.exe", "zebrasetup.exe", "dxwebsetup.exe", "Zebra Installer.exe", "zebrainstall.exe", "Font Installer.exe",
+            "Art Install.exe", "Last Install.exe", "The Installer.exe", "Installation Nine.exe", "Reinstalled.exe", "oalinst.exe",
+            "._Zebra.exe", "._install.exe",
+        ];
+        let names: Vec<PathBuf> = NAMES.iter().chain(GIVES_WAY).map(PathBuf::from).collect();
+        for a in &names {
+            assert_eq!(first_program(std::slice::from_ref(a)), opened_by_0_9_0(std::slice::from_ref(a)));
+            for b in &names {
+                let both = [a.clone(), b.clone()];
+                let (old, new) = (opened_by_0_9_0(&both), first_program(&both));
+                let gives_way = |path: &PathBuf| GIVES_WAY.contains(&path.to_str().unwrap());
+                match (old, new) {
+                    (Some(old), Some(new)) if old != new => assert!(gives_way(old) && !gives_way(new), "{both:?} opened {new:?}"),
+                    _ => assert_eq!(old, new, "{both:?}"),
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_helper_is_not_opened_instead_of_the_game() {
+        let opened = |names: &[&str]| {
+            let dir = tempfile::tempdir().unwrap();
+            for name in names {
+                fs::write(dir.path().join(name), "x").unwrap();
+            }
+            find_windows_exe(dir.path()).map(|path| path.file_name().unwrap().to_str().unwrap().to_string())
+        };
+        for helper in ["uninstallzebra.exe", "vcredistx64.exe", "install.exe", "unins000.exe", "._Zebra.exe"] {
+            assert_eq!(opened(&[helper, "Zebra.exe"]).as_deref(), Some("Zebra.exe"), "{helper}");
+        }
+        for helper in ["uninstallzebra.exe", "vcredistx64.exe", "setup.exe", "._Zebra.exe"] {
+            assert_eq!(opened(&[helper]), None, "{helper}");
+        }
+    }
 
     #[test]
     #[cfg(target_os = "macos")]

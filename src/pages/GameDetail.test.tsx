@@ -106,6 +106,13 @@ describe('GameDetail Characters & Cast Dossier', () => {
     const on = Object.entries(JSON.parse(game.tweaks)).filter(([, value]) => value).map(([name]) => name);
     expect(on).toEqual(['skip_unseen']);
 
+    // Developer tools stand apart, and leave what the reader chose as it is.
+    expect(within(tweaks()).queryByRole('button', { name: /Developer/ })).toBeNull();
+    const developer = within(tweaks()).getByRole('checkbox', { name: /Developer tools/ });
+    expect(developer.closest('.tweaks-group')).toHaveTextContent(/^For developers/);
+    fireEvent.click(developer);
+    await waitFor(() => expect(JSON.parse(game.tweaks)).toMatchObject({ skip_unseen: true, developer_tools: true, restore_rollback: false }));
+
     fireEvent.click(within(tweaks()).getByRole('button', { name: 'Reset' }));
     await screen.findByText('0 active');
   });

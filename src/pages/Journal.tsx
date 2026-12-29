@@ -205,13 +205,6 @@ export function Journal() {
     ? 'Today counts toward your streak'
     : `Read ${streakThreshold} minutes in a day to ${streakDays ? 'keep' : 'start'} your streak`;
 
-  // SVG Ring Geometry
-  const radius = 38;
-  const stroke = 6.5;
-  const normalizedRadius = radius - stroke * 0.5;
-  const circumference = normalizedRadius * 2 * Math.PI;
-  const strokeDashoffset = circumference - (todayPct / 100) * circumference;
-
   // Mini ring for ribbon (20px radius)
   const miniRadius = 20;
   const miniStroke = 4;
@@ -1061,111 +1054,29 @@ export function Journal() {
            ========================================================================= */}
         {activeTab === 'habits' && (
           <div className="journal-habits-tab-content">
-            {/* Hero Grid */}
-            <div className="journal-hero-grid">
-              <div className="journal-card journal-today-card">
-                <div className="today-ring-section">
-                  <div className="today-ring-box">
-                    <svg
-                      aria-hidden="true"
-                      width={radius * 2}
-                      height={radius * 2}
-                      viewBox={`0 0 ${radius * 2} ${radius * 2}`}
-                      className="today-ring-svg"
-                    >
-                      <circle
-                        className="today-ring-bg"
-                        strokeWidth={stroke}
-                        r={normalizedRadius}
-                        cx={radius}
-                        cy={radius}
-                      />
-                      <circle
-                        className={`today-ring-progress ${isGoalMet ? 'is-complete' : ''}`}
-                        strokeWidth={stroke}
-                        strokeDasharray={circumference}
-                        strokeDashoffset={strokeDashoffset}
-                        strokeLinecap="round"
-                        r={normalizedRadius}
-                        cx={radius}
-                        cy={radius}
-                        transform={`rotate(-90 ${radius} ${radius})`}
-                        style={{ opacity: todayPct > 0 ? 1 : 0 }}
-                      />
-                    </svg>
-                    <div className="today-ring-center">
-                      {isGoalMet ? (
-                        <IconCheck size={24} className="today-ring-check" />
-                      ) : (
-                        <span className="today-ring-pct">{todayPct}%</span>
-                      )}
-                    </div>
+            {/* Today, the streak and the total are in the header above both tabs. */}
+            <div className="journal-card journal-goal-card">
+              <div className="today-goal-adjust">
+                <div className="today-adjust-header">
+                  <span id="daily-goal-label">Daily goal</span>
+                  <div className="journal-preset-chips" role="group" aria-labelledby="daily-goal-label">
+                    {GOAL_PRESETS.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        className={`journal-preset-chip ${dailyGoalMinutes === m ? 'is-active' : ''}`}
+                        aria-pressed={dailyGoalMinutes === m}
+                        onClick={() => setDailyGoalMinutes(m)}
+                      >
+                        {m}m
+                      </button>
+                    ))}
+                    <label className={`journal-goal-custom ${GOAL_PRESETS.includes(dailyGoalMinutes) ? '' : 'is-active'}`}>
+                      Custom
+                      <CustomGoalInput />
+                      min
+                    </label>
                   </div>
-
-                  <div className="today-info-box">
-                    <span className="today-info-kicker">Today’s reading</span>
-                    <div className="today-info-reading">
-                      {formatTotalMinsLabel(effectiveTodaySecs)} <span className="today-info-target">/ {dailyGoalMinutes}m goal</span>
-                    </div>
-                    <div className={`today-status-chip ${isGoalMet ? 'is-achieved' : ''}`}>
-                      {isGoalMet ? (
-                        <>
-                          <IconCheck size={12} /> Daily Goal Achieved!
-                        </>
-                      ) : (
-                        `${Math.max(1, Math.ceil((dailyGoalMinutes * 60 - effectiveTodaySecs) / 60))}m remaining today`
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="today-goal-adjust">
-                  <div className="today-adjust-header">
-                    <span id="daily-goal-label">Daily goal</span>
-                    <div className="journal-preset-chips" role="group" aria-labelledby="daily-goal-label">
-                      {GOAL_PRESETS.map((m) => (
-                        <button
-                          key={m}
-                          type="button"
-                          className={`journal-preset-chip ${dailyGoalMinutes === m ? 'is-active' : ''}`}
-                          aria-pressed={dailyGoalMinutes === m}
-                          onClick={() => setDailyGoalMinutes(m)}
-                        >
-                          {m}m
-                        </button>
-                      ))}
-                      <label className={`journal-goal-custom ${GOAL_PRESETS.includes(dailyGoalMinutes) ? '' : 'is-active'}`}>
-                        Custom
-                        <CustomGoalInput />
-                        min
-                      </label>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Stats Column */}
-              <div className="journal-stats-col">
-                <div className="journal-metric-box">
-                  <span className="journal-metric-label">Reading streak</span>
-                  <div className="journal-metric-value">
-                    <IconFlame size={24} className="journal-flame-icon" />
-                    <span>{streakDays} <small style={{ fontSize: '15px' }}>{streakDays === 1 ? 'day' : 'days'}</small></span>
-                  </div>
-                  <span className="journal-metric-sub">
-                    {streakHint}
-                  </span>
-                </div>
-
-                <div className="journal-metric-box">
-                  <span className="journal-metric-label">Total playtime</span>
-                  <div className="journal-metric-value">
-                    <IconClock size={22} style={{ color: 'var(--accent)' }} />
-                    <span>{formatTotalMinsLabel(totalLibrarySecs)}</span>
-                  </div>
-                  <span className="journal-metric-sub">
-                    Across {games.length} {games.length === 1 ? 'visual novel' : 'visual novels'}
-                  </span>
                 </div>
               </div>
             </div>
