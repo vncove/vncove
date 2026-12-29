@@ -7,14 +7,19 @@ import { showToast } from '../utils/toast';
 import { formatError } from '../utils/paths';
 import { openExternalUrl } from '../utils/externalUrl';
 import { IconCheck, IconAlertTriangle } from './Icons';
+import { SyncFolderNote } from './SyncFolderNote';
 import './BatchImportModal.css';
 import './ICloudPullModal.css';
 
 interface ICloudPullModalProps {
   isOpen: boolean;
   onClose: () => void;
-  /** After something was added or downloaded. New titles may be looked up on VNDB with `matchVndb`. */
-  onSuccess?: (result: { matchVndb: boolean; hasFailures: boolean }) => void;
+  /** After something was added or downloaded. */
+  onSuccess?: (result: { hasFailures: boolean }) => void;
+  /** Whether the reader wants new titles looked up on VNDB, and whether some still wait for that. */
+  matchVndb: boolean;
+  onMatchVndb: (wanted: boolean) => void;
+  hasMatchesWaiting?: boolean;
 }
 
 /** What the backend answers when the reader stopped a download. */
@@ -31,14 +36,15 @@ function pulledMessage({ copied, downloaded }: SparkPullReport) {
   return copied > 0 ? `C${saves}` : null;
 }
 
-export function ICloudPullModal({ isOpen, onClose, onSuccess }: ICloudPullModalProps) {
+export function ICloudPullModal({
+  isOpen, onClose, onSuccess, matchVndb, onMatchVndb, hasMatchesWaiting = false,
+}: ICloudPullModalProps) {
   const { enabled, isSpark, customPath } = useCloudSync();
   const [candidates, setCandidates] = useState<ICloudSparkGameCandidate[]>([]);
   const [loading, setLoading] = useState(false);
   const [pulling, setPulling] = useState<string | null>(null);
   /** The running import or download, by an id of its own, so that Cancel can't stop a later one. */
   const [download, setDownload] = useState<{ id: string; isStopping: boolean } | null>(null);
-  const [matchVndb, setMatchVndb] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [failed, setFailed] = useState<SparkPullReport['failed']>([]);
   const [progressMap, setProgressMap] = useState<Record<string, ICloudDownloadProgress>>({});
@@ -62,7 +68,6 @@ export function ICloudPullModal({ isOpen, onClose, onSuccess }: ICloudPullModalP
     let cancelled = false;
     if (isOpen && enabled && isSpark) {
       setFailed([]);
-      setMatchVndb(true);
       void fetchCandidates();
 
       // Listen for background download and extraction progress
@@ -113,7 +118,7 @@ export function ICloudPullModal({ isOpen, onClose, onSuccess }: ICloudPullModalP
     try {
       const failures = await work(id);
       await fetchCandidates();
-      onSuccess?.({ matchVndb, hasFailures: failures.length > 0 });
+      onSuccess?.({ hasFailures: failures.length > 0 });
     } catch (e) {
       if (e === CANCELLED) showToast('Download cancelled', 'info');
       else showToast(formatError(e), 'error');
@@ -126,7 +131,7 @@ export function ICloudPullModal({ isOpen, onClose, onSuccess }: ICloudPullModalP
   const cancelButton = download && (
     <button
       type="button"
-      className="icloud-link-btn"
+      className="icloud-link-btn icloud-cancel-btn"
       disabled={download.isStopping}
       onClick={() => {
         setDownload({ ...download, isStopping: true });
@@ -188,6 +193,8 @@ export function ICloudPullModal({ isOpen, onClose, onSuccess }: ICloudPullModalP
           itch.io address. To add an address, edit the title’s details.
         </p>
       </div>
+
+      <SyncFolderNote path={customPath} />
 
       {error && (
         <p className="modal-error" role="alert">
@@ -256,13 +263,12 @@ export function ICloudPullModal({ isOpen, onClose, onSuccess }: ICloudPullModalP
             )}
           </div>
 
-          {unimportedCount > 0 && (
+          {(unimportedCount > 0 || hasMatchesWaiting) && (
             <label className="batch-opt icloud-match-option">
               <input
                 type="checkbox"
                 checked={matchVndb}
-                disabled={isGlobalBusy}
-                onChange={(e) => setMatchVndb(e.target.checked)}
+                onChange={(e) => onMatchVndb(e.target.checked)}
               />
               <span>Find covers and details on VNDB afterwards</span>
             </label>

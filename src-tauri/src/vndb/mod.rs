@@ -296,7 +296,7 @@ async fn post_vn(body: serde_json::Value) -> Result<VndbResponse, String> {
 fn itch_page(url: &reqwest::Url) -> bool {
     let maker = url.host_str().and_then(|host| host.strip_suffix(".itch.io"));
     let mut path = url.path_segments().into_iter().flatten().filter(|part| !part.is_empty());
-    maker.is_some_and(|maker| !maker.contains('.') && maker != "www") && path.next().is_some() && path.next().is_none()
+    maker.is_some_and(|maker| !maker.contains('.') && !matches!(maker, "www" | "api" | "static" | "img")) && path.next().is_some() && path.next().is_none()
 }
 
 /// The page of a maker on Patreon, such as `https://www.patreon.com/maker`. Not a single post.
@@ -307,7 +307,7 @@ fn patreon_page(url: &reqwest::Url) -> bool {
         first => first,
     };
     matches!(url.host_str(), Some("patreon.com" | "www.patreon.com"))
-        && maker.is_some_and(|name| !matches!(name, "posts" | "login" | "home" | "search" | "join"))
+        && maker.is_some_and(|name| !matches!(name, "posts" | "login" | "home" | "search" | "join" | "redirect" | "file" | "oauth2"))
 }
 
 /// The one address among these VNDB links that `is_page` accepts. With several different ones,
@@ -995,6 +995,9 @@ mod tests {
             "http://studio.itch.io/game",
             "https://studio.itch.io/",
             "https://itch.io/games/tag-visual-novel",
+            "https://api.itch.io/game",
+            "https://www.patreon.com/redirect",
+            "https://www.patreon.com/oauth2/authorize",
             "https://studio.itch.io/game/devlog/1",
             "https://studio.itch.io.evil.example/game",
             "https://notitch.io/game",

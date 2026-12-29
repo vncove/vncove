@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { listen } from '@tauri-apps/api/event';
-import { ICloudPullModal } from './ICloudPullModal';
+import { ICloudPullModal as Modal } from './ICloudPullModal';
 import * as tauriHook from '../hooks/useTauri';
 import * as paths from '../utils/paths';
 import { showToast } from '../utils/toast';
@@ -12,6 +12,11 @@ vi.mock('@tauri-apps/api/event', () => ({
 }));
 
 vi.mock('../utils/toast', () => ({ showToast: vi.fn() }));
+
+/** Without a word on VNDB, the box is ticked. */
+const ICloudPullModal = (props: Partial<Parameters<typeof Modal>[0]> & { isOpen: boolean; onClose: () => void }) => (
+  <Modal matchVndb onMatchVndb={() => {}} {...props} />
+);
 
 describe('ICloudPullModal', () => {
   const mockCandidates = [
@@ -205,15 +210,24 @@ describe('ICloudPullModal', () => {
     });
   });
 
-  it.each([true, false])('says whether new titles may be looked up on VNDB (%s)', async (wanted) => {
-    const onSuccess = vi.fn();
+  it('names both folders if saves are in two', async () => {
+    useUiPrefsStore.setState({ cloudSyncPath: '/cloud/Top' });
     vi.spyOn(tauriHook, 'safeInvoke').mockImplementation(async (command: string) =>
-      (command === 'scan_icloud_spark_games' ? mockCandidates : { copied: 1, downloaded: 0, failed: [] }) as any);
-    render(<ICloudPullModal isOpen onClose={() => {}} onSuccess={onSuccess} />);
-    const box = await screen.findByRole('checkbox', { name: /on VNDB afterwards/ });
-    expect(box).toBeChecked();
-    if (!wanted) fireEvent.click(box);
-    fireEvent.click(screen.getByText('Copy saves only'));
-    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith({ matchVndb: wanted, hasFailures: false }));
+      (command === 'get_sync_folder' ? { path: '/cloud/Top', is_inner: false, unseen: '/cloud/Top/Saves' } : []) as any);
+    render(<ICloudPullModal isOpen onClose={() => {}} />);
+    const note = await screen.findByRole('note');
+    expect(note).toHaveTextContent('VNCove uses /cloud/Top and doesn’t see the saves in /cloud/Top/Saves.');
+  });
+
+  it('keeps the VNDB choice open while titles wait for it', async () => {
+    const onMatchVndb = vi.fn();
+    vi.spyOn(tauriHook, 'safeInvoke').mockImplementation(async (command: string) =>
+      (command === 'scan_icloud_spark_games' ? mockCandidates.slice(0, 1) : null) as any);
+    const { rerender } = render(<ICloudPullModal isOpen onClose={() => {}} />);
+    await screen.findByText('The Lantern Keeper');
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    rerender(<ICloudPullModal isOpen onClose={() => {}} onMatchVndb={onMatchVndb} hasMatchesWaiting />);
+    fireEvent.click(screen.getByRole('checkbox', { name: /on VNDB afterwards/ }));
+    expect(onMatchVndb).toHaveBeenCalledWith(false);
   });
 });

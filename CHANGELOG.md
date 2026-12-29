@@ -8,8 +8,8 @@ Fixes for 0.9.1.
 
 ### Spark (preview)
 
-- Choosing Spark’s top folder for sync finds the `Saves` folder inside.
-- A game you add after its Spark saves joins the title that has them, instead of becoming a second one. VNCove copies and checks the saves first. If that fails, the title stays as it was and VNCove says why. If both have a different save in the same slot, both are kept, one of them under backups.
+- Choosing Spark’s top folder for sync finds the `Saves` folder inside. A folder that has games with saves itself is still used as it is, and VNCove says so if there are saves in both.
+- A game you add after its Spark saves joins the title that has them, instead of becoming a second one. VNCove copies and checks the saves first. If that fails, the title and the game’s folder stay as they were and VNCove says why. If a file can’t be put back, VNCove says where its copy is. Batch import shows which title a game would join, and you can untick it. If both have a different save in the same slot, both are kept, one of them under backups.
 - After an import, VNCove looks up the new titles on VNDB, unless you untick it.
 - The import window has one scroll bar instead of two.
 

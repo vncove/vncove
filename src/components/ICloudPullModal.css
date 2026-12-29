@@ -171,6 +171,11 @@
   cursor: default;
 }
 
+.icloud-cancel-btn {
+  min-width: 24px;
+  min-height: 24px;
+}
+
 .icloud-match-option {
   margin-bottom: 16px;
 }

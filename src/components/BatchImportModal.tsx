@@ -85,6 +85,8 @@ export function BatchImportModal({
   const [copyFolders, setCopyFolders] = useState(false);
   const [sandboxed, setSandboxed] = useState(true);
   const [matchVndbAfter, setMatchVndbAfter] = useState(true);
+  /** What the reader called a different game than the title that has saves for it. */
+  const [otherGames, setOtherGames] = useState<Set<string>>(new Set());
   const [collectionId, setCollectionId] = useState<string>('');
 
   // Importing & summary state
@@ -112,6 +114,7 @@ export function BatchImportModal({
     setCopyFolders(false);
     setSandboxed(true);
     setMatchVndbAfter(true);
+    setOtherGames(new Set());
     setCollectionId('');
     setImportProgress(null);
     setSummary(null);
@@ -402,6 +405,7 @@ export function BatchImportModal({
         engine: c.engine,
         version: c.version,
         is_zip: c.is_zip,
+        join_game_id: c.joins && !otherGames.has(c.id) ? c.joins.id : null,
       })),
       copy_folders: copyFolders,
       sandboxed,
@@ -771,6 +775,23 @@ export function BatchImportModal({
                           </span>
                         </div>
                         {c.match_reason && <p className="batch-row-reason">{c.match_reason}</p>}
+                        {c.joins && (
+                          <label className="batch-opt batch-row-join">
+                            <input
+                              type="checkbox"
+                              checked={!otherGames.has(c.id)}
+                              onChange={(e) => {
+                                const next = new Set(otherGames);
+                                if (e.target.checked) next.delete(c.id);
+                                else next.add(c.id);
+                                setOtherGames(next);
+                              }}
+                            />
+                            <span>
+                              Add it to “{c.joins.title}”, which has your saves. Untick if it’s a different game.
+                            </span>
+                          </label>
+                        )}
                       </div>
                     </li>
                   );

@@ -4,6 +4,7 @@ use super::storage::*;
 use super::*;
 use crate::cores::{EngineCore, SaveCtx};
 use crate::db::Game;
+use crate::downloads::Staging;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 
@@ -36,6 +37,11 @@ pub fn purge_app_data_for_game(
     for path in [game_backup_dir(app_data, game_id), app_data.join("save_thumbs").join(game_id)] {
         remove_if_present(&path)?;
     }
+    remove_covers(app_data, game_id)
+}
+
+/// Delete the covers that VNCove saved for a title. A cover the reader chose is a file of theirs.
+pub fn remove_covers(app_data: &Path, game_id: &str) -> Result<(), String> {
     let covers = GameFiles::default().and(&app_data.join("covers"));
     for cover in covers.list(&app_data.join("covers")).unwrap_or_default() {
         let name = cover.name();
@@ -315,6 +321,77 @@ pub fn check_carried(old_path: &Path, new_root: &Path, engine: &Engine, ad: &Pat
         }
     }
     Ok(())
+}
+
+/// Links in the save folders of a build. Nothing follows them, so `carry_saves` leaves them out.
+pub fn linked_saves(build: &Path, engine: &Engine, ad: &Path, game_id: &str) -> Result<Vec<PathBuf>, String> {
+    let places = in_build(crate::cores::get(engine.clone()), build, ad, game_id);
+    let mut links = Vec::new();
+    for dir in places.dirs.iter().filter(|dir| places.files.is_dir(dir)) {
+        for entry in places.files.walk(dir).map_err(|e| format!("{}: {e}", dir.display()))?.into_iter().flatten() {
+            if entry.path_is_symlink() && !links.iter().any(|link| link == entry.path()) {
+                links.push(entry.into_path());
+            }
+        }
+    }
+    Ok(links)
+}
+
+/// What `carry_saves` is about to replace in a build, to put it back if the build isn't used after all.
+pub struct Before {
+    files: GameFiles,
+    /// The save that is brought, where it goes, and a copy of what was there.
+    saves: Vec<(PathBuf, PathBuf, Option<PathBuf>)>,
+    /// Folders that weren't there, the innermost first.
+    new_folders: Vec<PathBuf>,
+    _copies: Staging,
+}
+
+impl Before {
+    pub fn note(old_path: &Path, new_root: &Path, engine: &Engine, ad: &Path, game_id: &str) -> Result<Self, String> {
+        let core = crate::cores::get(engine.clone());
+        let (old, new) = (in_build(core, old_path, ad, game_id), in_build(core, new_root, ad, game_id));
+        let copies = Staging::new(ad)?;
+        let files = old.files.clone().and_all(new.files.clone()).and(copies.path());
+        let (mut saves, mut new_folders) = (Vec::new(), Vec::new());
+        for src in &old.dirs {
+            let dst = counterpart(&old, &new, src).ok_or("Cannot determine the new release’s save folder.")?;
+            for save in old.files_in(src).map_err(|e| format!("{}: {e}", src.display()))? {
+                let to = dst.join(&save);
+                let copy = files.is_file(&to).then(|| copies.path().join(saves.len().to_string()));
+                if let Some(copy) = &copy {
+                    copy_over(&files, &to, copy)?;
+                }
+                let above = to.ancestors().skip(1).take_while(|dir| *dir != new_root && !files.exists(dir));
+                new_folders.extend(above.map(Path::to_path_buf));
+                saves.push((src.join(save), to, copy));
+            }
+        }
+        new_folders.sort_by_key(|dir| std::cmp::Reverse(dir.components().count()));
+        new_folders.dedup();
+        Ok(Self { files, saves, new_folders, _copies: copies })
+    }
+
+    /// Put everything back. Only what was brought is touched: a file that is something else by now
+    /// isn't VNCove's.
+    pub fn put_back(&self) -> Result<(), String> {
+        let mut failed = Ok(());
+        for (from, to, copy) in &self.saves {
+            if !self.files.is_file(to) || !same_file_contents(&self.files, from, to).unwrap_or(false) {
+                continue;
+            }
+            let done = match copy {
+                Some(copy) => copy_over(&self.files, copy, to),
+                None => self.files.remove_file(to).map_err(|e| format!("{}: {e}", to.display())),
+            };
+            failed = failed.and(done);
+        }
+        for dir in &self.new_folders {
+            // One with something else in it stays.
+            let _ = self.files.remove_empty_dir(dir);
+        }
+        failed
+    }
 }
 
 /// The path in the new build for a file of the old one. A Mac app often has the version in its name.

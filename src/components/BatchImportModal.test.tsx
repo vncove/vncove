@@ -270,4 +270,25 @@ describe('BatchImportModal', () => {
       screen.queryByText('No games or ZIP files were found in that folder.')
     ).not.toBeInTheDocument();
   });
+
+  it.each([true, false])('adds a game to a title with only saves if the reader agrees (%s)', async (agrees) => {
+    let request: BatchImportRequest | undefined;
+    vi.spyOn(tauriHook, 'safeInvoke').mockImplementation(async (cmd, args) => {
+      if (cmd === 'scan_batch_sources') {
+        const candidates = sampleCandidates.slice(0, 1).map((c) => ({ ...c, joins: { id: 'saves', title: 'Paper Boat' } }));
+        return { scanId: String(args?.scanId), candidates, unsupportedArchives: [], scannedDirs: 1, cancelled: false } as any;
+      }
+      if (cmd === 'commit_batch_import') {
+        request = args?.request as BatchImportRequest;
+        return { importedGames: [], failures: [], cancelled: false, vndbEnrichmentStarted: false } as any;
+      }
+      return null;
+    });
+    render(<BatchImportModal isOpen initialPaths={['/vns']} onClose={() => {}} onComplete={() => {}} />);
+    const join = await screen.findByRole('checkbox', { name: /Add it to “Paper Boat”/ });
+    expect(join).toBeChecked();
+    if (!agrees) fireEvent.click(join);
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Import) 1/ }));
+    await waitFor(() => expect(request?.items[0].join_game_id).toBe(agrees ? 'saves' : null));
+  });
 });

@@ -281,23 +281,64 @@ pub fn check_own_folder(game: &Game, library: &[Game]) -> Result<(), String> {
 }
 
 /// An unavailable selected folder must never silently fall back to iCloud.
-/// If the reader picked the folder around Spark's `Saves`, this is `Saves`. One that has saves right
-/// in it belongs to a single title instead.
 pub fn sync_root(custom_path: Option<String>) -> Result<Option<PathBuf>, String> {
     match custom_path {
-        Some(p) => {
-            let root = PathBuf::from(p);
-            let files = GameFiles::default().and(&root);
-            if !root.is_absolute() || !files.is_dir(&root) {
-                return Err("Sync folder unavailable. Check the folder in Settings.".into());
-            }
-            let is_save = |name: String| name.to_ascii_lowercase().ends_with(".save") || name == "persistent";
-            let holds_titles = |dir: &PathBuf| files.is_dir(dir) && save_folder(&files, dir.clone()) == *dir && !files.items(dir).iter().any(|item| is_save(item.name()));
-            let inner = [root.join("Saves"), root.join("Documents").join("Saves")].into_iter().find(holds_titles);
-            Ok(Some(inner.unwrap_or(root)))
-        }
+        Some(chosen) => Ok(Some(chosen_folder(chosen)?.path)),
         None => Ok(detect_spark_icloud_dir()),
     }
+}
+
+/// Where VNCove looks for the titles in the sync folder that the reader chose.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct SyncFolder {
+    pub path: PathBuf,
+    /// It is not the chosen folder itself, but the `Saves` in it.
+    pub is_inner: bool,
+    /// The `Saves` in the chosen folder has saves too, which VNCove does not see.
+    pub unseen: Option<PathBuf>,
+}
+
+/// If the reader picked the folder around Spark's `Saves`, this is `Saves`. But a folder that has
+/// titles with saves is always used itself, so that VNCove doesn't lose sight of them.
+pub fn chosen_folder(chosen: String) -> Result<SyncFolder, String> {
+    let root = PathBuf::from(chosen);
+    let files = GameFiles::default().and(&root);
+    if !root.is_absolute() || !files.is_dir(&root) {
+        return Err("Sync folder unavailable. Check the folder in Settings.".into());
+    }
+    let is_save = |name: String| {
+        // One that iCloud hasn't downloaded can be named `.1-1-LT1.save.icloud`.
+        let name = name.to_ascii_lowercase();
+        let name = name.strip_suffix(".icloud").map_or(name.as_str(), |name| name.trim_start_matches('.'));
+        name.ends_with(".save") || name == "persistent"
+    };
+    // A folder that can't be read may have some.
+    let has_saves = |dir: &Path| files.list(dir).map_or(true, |items| items.iter().any(|item| is_save(item.name())));
+    let has_titles = |dir: &Path, except: &[&str]| {
+        files.list(dir).map_or(true, |titles| {
+            titles.iter().any(|title| {
+                let is_title = title.is_dir() && !except.contains(&title.name().to_ascii_lowercase().as_str());
+                is_title && has_saves(&save_folder(&files, title.path()))
+            })
+        })
+    };
+    // One that has saves right in it belongs to a single title called Saves.
+    let is_around_titles = |dir: &PathBuf| files.is_dir(dir) && save_folder(&files, dir.clone()) == *dir && !has_saves(dir);
+    let inner = [root.join("Saves"), root.join("Documents").join("Saves")].into_iter().find(is_around_titles);
+    Ok(match inner {
+        Some(inner) if has_titles(&root, &["saves", "documents"]) => {
+            let unseen = has_titles(&inner, &[]).then_some(inner);
+            SyncFolder { path: root, is_inner: false, unseen }
+        }
+        Some(inner) => SyncFolder { path: inner, is_inner: true, unseen: None },
+        None => SyncFolder { path: root, is_inner: false, unseen: None },
+    })
+}
+
+/// Whether two titles are one by the rules for a folder in Spark, so that signs count: “Tides+” isn't
+/// “Tides”.
+pub fn same_title(a: &str, b: &str) -> bool {
+    folder_fit(a, b).is_some() || folder_fit(b, a).is_some()
 }
 
 fn save_folder(files: &GameFiles, path: PathBuf) -> PathBuf {
@@ -1941,6 +1982,42 @@ mod tests {
             assert_eq!(found(&titles), titles, "{name}");
         }
         assert!(sync_root(Some(temp.path().join("Gone").to_string_lossy().into_owned())).is_err());
+    }
+
+    #[test]
+    fn a_chosen_folder_that_has_titles_is_never_left_for_the_one_inside() {
+        let folder = |files: &[&str]| {
+            let temp = tempfile::tempdir().unwrap();
+            for file in files {
+                let path = temp.path().join(file);
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                std::fs::write(path, "save").unwrap();
+            }
+            std::fs::create_dir_all(temp.path().join("Saves")).unwrap();
+            let found = chosen_folder(temp.path().to_string_lossy().into_owned()).unwrap();
+            (temp, found)
+        };
+        for save in ["Paper Boat/saves/1-1-LT1.save", "Paper Boat/persistent", "Paper Boat/saves/.1-1-LT1.save.icloud"] {
+            // An empty `Saves` has nothing to tell the reader about.
+            let (top, found) = folder(&[save]);
+            assert_eq!(found, SyncFolder { path: top.path().into(), is_inner: false, unseen: None }, "{save}");
+            let (top, found) = folder(&[save, "Saves/Lantern/1-1-LT1.save"]);
+            assert_eq!(found, SyncFolder { path: top.path().into(), is_inner: false, unseen: Some(top.path().join("Saves")) }, "{save}");
+        }
+        for files in [&[][..], &["Paper Boat/notes.txt"], &["Saves/Lantern/1-1-LT1.save"]] {
+            let (top, found) = folder(files);
+            assert_eq!(found, SyncFolder { path: top.path().join("Saves"), is_inner: true, unseen: None }, "{files:?}");
+        }
+    }
+
+    #[test]
+    fn signs_tell_titles_apart_and_spaces_in_a_folder_name_do_not() {
+        for (a, b) in [("Tides", "tides "), ("SongOfTheTides", "Song of the Tides"), ("A_ B", "A: B")] {
+            assert!(same_title(a, b) && same_title(b, a), "{a}, {b}");
+        }
+        for (a, b) in [("Tides+", "Tides"), ("Tides!", "Tides?"), ("Tides 2", "Tides"), ("", "")] {
+            assert!(!same_title(a, b) && !same_title(b, a), "{a}, {b}");
+        }
     }
 
     #[test]

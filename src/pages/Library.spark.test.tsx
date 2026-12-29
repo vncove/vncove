@@ -71,3 +71,12 @@ it('sends VNDB nothing if the reader does not want it', async () => {
   expect(screen.queryByRole('dialog', { name: 'Match on VNDB' })).toBeNull();
   expect(lookedUp()).toEqual([]);
 });
+
+it('goes by the box when the window closes, not when the import ran', async () => {
+  const lookedUp = await importFromSpark({ failed: [{ title: 'Silver Kite', saves_copied: true, reason: 'No download found.' }] });
+  await screen.findByRole('alert');
+  fireEvent.click(screen.getByRole('checkbox', { name: /on VNDB afterwards/ }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(lookedUp()).toEqual([]);
+});

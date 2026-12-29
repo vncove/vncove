@@ -574,7 +574,7 @@ async fn link_vndb_internal(
 /// Add an import to the library and set it up. A copy that VNCove made for it goes if that fails.
 async fn add_import(app: &AppHandle, state: &State<'_, AppState>, import: imports::Import) -> Result<Game, String> {
     let ad = app_data(app)?;
-    let (game, sandboxed) = (import.game.clone(), import.game.sandboxed);
+    let game = import.game.clone();
     let added = match imports::add(state, &ad, import).await {
         Ok(added) => added,
         Err(e) => {
@@ -582,25 +582,15 @@ async fn add_import(app: &AppHandle, state: &State<'_, AppState>, import: import
             return Err(e);
         }
     };
-    let mut game = added.game;
+    let game = added.game;
     note_install(app, &game);
     // It is in the library now, and opening it makes these folders too.
     let _ = finalize_sandbox(app, &game);
     if let Some(note) = added.note {
         let _ = app.emit("vncove-import-note", note);
     }
-    if game.sandboxed != sandboxed {
-        // The title had saves already, and they have to move along.
-        let (app_for_switch, id) = (app.clone(), game.id.clone());
-        let switched = tokio::task::spawn_blocking(move || {
-            toggle_game_sandbox(id, sandboxed, app_for_switch.clone(), app_for_switch.state())
-        });
-        match switched.await.map_err(|e| e.to_string()).and_then(|done| done) {
-            Ok(switched) => game = switched,
-            Err(e) => {
-                let _ = app.emit("vncove-import-warning", format!("The game was added, but its sandbox setting stayed as it was. {e}"));
-            }
-        }
+    if let Some(warning) = added.warning {
+        let _ = app.emit("vncove-import-warning", warning);
     }
     Ok(game)
 }
@@ -937,17 +927,13 @@ async fn commit_import(
     if !chosen::exists(&source) {
         return Err(format!("Source not found: {}", source.display()));
     }
-    let is_zip = chosen::is_file(&source)
-        && source
-            .extension()
-            .and_then(|e| e.to_str())
-            .map(|e| e.eq_ignore_ascii_case("zip"))
-            .unwrap_or(false);
+    let is_zip = imports::is_zip(&source);
     if !is_zip {
         check_source_is_new(&state, &source).await?;
     }
 
     let opts = request.options;
+    let chosen_source = source.clone();
     let game_root = if is_zip {
         let lib = resolve_library_path(&app, &state, None)?;
         let _ = app.emit(
@@ -1026,13 +1012,9 @@ async fn commit_import(
         game.patreon_url = Some(u);
     }
 
-    let mut game = add_import(&app, &state, imports::Import {
-        game,
-        just_unpacked: is_zip,
-        vndb_id: request.vndb_id.clone(),
-        is_another_game: request.is_another_game,
-    })
-    .await?;
+    let join = if request.is_another_game { imports::Join::Never } else { imports::Join::IfCertain };
+    let import = imports::Import::new(game, &chosen_source, request.vndb_id.clone(), join);
+    let mut game = add_import(&app, &state, import).await?;
     if let Some(ref vndb_id) = request.vndb_id {
         if !vndb_id.trim().is_empty() {
             if let Ok(linked) = link_vndb_internal(&game.id, vndb_id.trim(), &app, &state).await {
@@ -1079,6 +1061,9 @@ pub struct BatchImportItem {
     pub engine: String,
     pub version: Option<String>,
     pub is_zip: bool,
+    /// The title with only saves that this is the game for, if the reader agreed to that.
+    #[serde(default)]
+    pub join_game_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -1576,7 +1561,8 @@ async fn commit_batch_import(
 
         let game_res = match prepared_game {
             Ok(game) => {
-                let import = imports::Import { game, just_unpacked: item.is_zip, vndb_id: None, is_another_game: false };
+                let join = item.join_game_id.clone().map_or(imports::Join::Never, imports::Join::With);
+                let import = imports::Import::new(game, &source, None, join);
                 add_import(&app, &state, import).await
             }
             Err(e) => Err(e),
@@ -1654,12 +1640,7 @@ async fn update_install(
     if !chosen::exists(&source) {
         return Err(format!("Source not found: {}", source.display()));
     }
-    let is_zip = chosen::is_file(&source)
-        && source
-            .extension()
-            .and_then(|e| e.to_str())
-            .map(|e| e.eq_ignore_ascii_case("zip"))
-            .unwrap_or(false);
+    let is_zip = imports::is_zip(&source);
 
     let ad = app_data(&app)?;
     let library = with_db(&state, |conn| {
@@ -2006,10 +1987,7 @@ fn delete_game(
     } else {
         // The sandbox, the private copy and the history stay, as the reader is told.
         // A custom cover can refer to a game or user file. Only discard our own cache.
-        for ext in ["jpg", "png"] {
-            let covers = app_data.join("covers");
-            let _ = GameFiles::default().and(&covers).remove_file(&covers.join(format!("{}.{ext}", game.id)));
-        }
+        let _ = saves::remove_covers(&app_data, &game.id);
     }
 
     security::approval::forget(&app_data, &id);
@@ -3749,6 +3727,12 @@ async fn pull_all_icloud_spark_games(
     }
 }
 
+/// Which folder VNCove uses for the sync folder that the reader chose.
+#[tauri::command]
+async fn get_sync_folder(path: String) -> Result<saves::spark_sync::SyncFolder, String> {
+    tokio::task::spawn_blocking(move || saves::spark_sync::chosen_folder(path)).await.map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 fn cancel_game_download(download_id: String) {
     downloads::cancel(download_id);
@@ -5091,32 +5075,33 @@ fn toggle_game_sandbox(
     if game.sandboxed == enabled {
         return Ok(game);
     }
-    saves::history::require_closed(&game)?;
-    if enabled {
-        sandbox::ensure_sandbox_dirs(&ad, &game.id)?;
-    }
-    saves::history::protect(&game, &ad, "Before changing save locations")?;
-    saves::migrate_sandbox_toggle(&ad, &game, enabled)?;
-    if !enabled {
-        private_copy::note_played_outside(&ad, &game.id)?;
-    }
+    move_saves_for_sandbox(&ad, &game, enabled)?;
+    with_db(&state, |conn| note_sandbox(conn, &game.id, enabled))
+}
 
+/// Take a title's saves into its sandbox or out of it. The caller holds the title.
+fn move_saves_for_sandbox(ad: &Path, game: &Game, enabled: bool) -> Result<(), String> {
+    saves::history::require_closed(game)?;
+    if enabled {
+        sandbox::ensure_sandbox_dirs(ad, &game.id)?;
+    }
+    saves::history::protect(game, ad, "Before changing save locations")?;
+    saves::migrate_sandbox_toggle(ad, game, enabled)?;
+    if !enabled {
+        private_copy::note_played_outside(ad, &game.id)?;
+    }
+    Ok(())
+}
+
+/// The other half of `move_saves_for_sandbox`.
+fn note_sandbox(conn: &rusqlite::Connection, id: &str, enabled: bool) -> Result<Game, String> {
     let mut fields = serde_json::Map::new();
     fields.insert("sandboxed".into(), serde_json::Value::Bool(enabled));
-    let update = UpdateGame {
-        id: game_id,
-        fields,
-    };
-
-    let updated = with_db(&state, |conn| {
-        // The reader has just moved the saves themselves.
-        sandbox::note_left_behind(conn, &game.id, None)?;
-        db::apply_game_update(conn, &update)
-            .map_err(|e| e.to_string())?
-            .ok_or_else(|| "Failed to update game sandbox state".into())
-    })?;
-
-    Ok(updated)
+    // The reader has just moved the saves themselves.
+    sandbox::note_left_behind(conn, id, None)?;
+    db::apply_game_update(conn, &UpdateGame { id: id.into(), fields })
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "Failed to update game sandbox state".into())
 }
 
 /// The private copy of a title that changes its own files. Nothing for any other title.
@@ -5375,6 +5360,7 @@ pub fn run() {
             pickers::pick_game_source,
             pickers::pick_game_folder,
             pickers::pick_sync_folder,
+            get_sync_folder,
             pickers::pick_library_folder,
             pickers::pick_file,
             pickers::pick_export_file,
