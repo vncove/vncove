@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { ICloudPullModal } from './ICloudPullModal';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { listen } from '@tauri-apps/api/event';
+import { ICloudPullModal as Modal } from './ICloudPullModal';
 import * as tauriHook from '../hooks/useTauri';
 import * as paths from '../utils/paths';
 import { showToast } from '../utils/toast';
@@ -11,6 +12,11 @@ vi.mock('@tauri-apps/api/event', () => ({
 }));
 
 vi.mock('../utils/toast', () => ({ showToast: vi.fn() }));
+
+/** Without a word on VNDB, the box is ticked. */
+const ICloudPullModal = (props: Partial<Parameters<typeof Modal>[0]> & { isOpen: boolean; onClose: () => void }) => (
+  <Modal matchVndb onMatchVndb={() => {}} {...props} />
+);
 
 describe('ICloudPullModal', () => {
   const mockCandidates = [
@@ -146,5 +152,82 @@ describe('ICloudPullModal', () => {
     await waitFor(() =>
       expect(showToast).toHaveBeenCalledWith('Downloaded 2 games and copied saves for 3 titles', 'success'));
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  describe('stopping a download', () => {
+    /** The window during a download that answers when told to. `cancels` has the ids that were stopped. */
+    async function downloading(button: string, command: string) {
+      let answer!: { resolve: (result: unknown) => void; reject: (reason: unknown) => void };
+      const cancels: string[] = [];
+      let id = '';
+      vi.spyOn(tauriHook, 'safeInvoke').mockImplementation((async (called: string, args?: Record<string, any>): Promise<unknown> => {
+        if (called === 'scan_icloud_spark_games') return mockCandidates;
+        if (called === 'cancel_game_download') cancels.push(args?.downloadId);
+        if (called !== command) return null;
+        id = args?.downloadId;
+        return new Promise<unknown>((resolve, reject) => { answer = { resolve, reject }; });
+      }) as typeof tauriHook.safeInvoke);
+      const onSuccess = vi.fn();
+      render(<ICloudPullModal isOpen onClose={() => {}} onSuccess={onSuccess} />);
+      await waitFor(() => expect(listen).toHaveBeenCalled());
+      fireEvent.click((await screen.findAllByText(button))[0]);
+      const progress = (folder_name: string, percent: number, can_cancel: boolean) => act(() => {
+        for (const [, handler] of vi.mocked(listen).mock.calls) {
+          handler({ payload: { folder_name, title: folder_name, percent, message: 'Working…', can_cancel } } as any);
+        }
+      });
+      return { answer: () => answer, cancels, id: () => id, onSuccess, progress };
+    }
+
+    it('stops only that download, once, and does not call it an error', async () => {
+      const { answer, cancels, id, onSuccess, progress } = await downloading('Download game', 'download_game_build');
+      progress('game-1', 40, true);
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Stopping…' }));
+      expect(id()).not.toBe('');
+      expect(cancels).toEqual([id()]);
+      await act(async () => answer().reject('DOWNLOAD_CANCELLED'));
+      expect(vi.mocked(showToast).mock.calls).toEqual([['Download cancelled', 'info']]);
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(onSuccess).not.toHaveBeenCalled();
+      expect(screen.getAllByText('Download game')[0]).toBeEnabled();
+    });
+
+    it('is not offered while the game is unpacked', async () => {
+      const { progress } = await downloading('Download game', 'download_game_build');
+      progress('game-1', 90, false);
+      expect(screen.getByText('90%')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    });
+
+    it('stops all of them with one button, and says what was done', async () => {
+      const { answer, cancels, id, progress } = await downloading('Download all (2)', 'pull_all_icloud_spark_games');
+      progress('PathsNotTaken', 90, false);
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(cancels).toEqual([id()]);
+      await act(async () => answer().resolve({ copied: 1, downloaded: 1, failed: [], cancelled: true }));
+      expect(vi.mocked(showToast).mock.calls).toEqual([['Stopped. Downloaded 1 game and copied saves for 1 title', 'info']]);
+    });
+  });
+
+  it('names both folders if saves are in two', async () => {
+    useUiPrefsStore.setState({ cloudSyncPath: '/cloud/Top' });
+    vi.spyOn(tauriHook, 'safeInvoke').mockImplementation(async (command: string) =>
+      (command === 'get_sync_folder' ? { path: '/cloud/Top', is_inner: false, unseen: '/cloud/Top/Saves' } : []) as any);
+    render(<ICloudPullModal isOpen onClose={() => {}} />);
+    const note = await screen.findByRole('note');
+    expect(note).toHaveTextContent('VNCove uses /cloud/Top and doesn’t see the saves in /cloud/Top/Saves.');
+  });
+
+  it('keeps the VNDB choice open while titles wait for it', async () => {
+    const onMatchVndb = vi.fn();
+    vi.spyOn(tauriHook, 'safeInvoke').mockImplementation(async (command: string) =>
+      (command === 'scan_icloud_spark_games' ? mockCandidates.slice(0, 1) : null) as any);
+    const { rerender } = render(<ICloudPullModal isOpen onClose={() => {}} />);
+    await screen.findByText('The Lantern Keeper');
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    rerender(<ICloudPullModal isOpen onClose={() => {}} onMatchVndb={onMatchVndb} hasMatchesWaiting />);
+    fireEvent.click(screen.getByRole('checkbox', { name: /on VNDB afterwards/ }));
+    expect(onMatchVndb).toHaveBeenCalledWith(false);
   });
 });

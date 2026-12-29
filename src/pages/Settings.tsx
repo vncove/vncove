@@ -19,6 +19,7 @@ import { IconCheck } from '../components/Icons';
 import { PrivacySettings } from '../components/PrivacySettings';
 import { formatCheckTime as formatLastCheck } from '../utils/libraryFilter';
 import packageJson from '../../package.json';
+import { SyncFolderNote } from '../components/SyncFolderNote';
 import './Settings.css';
 
 function tierLabel(tier: RenpySdkCatalogEntry['tier']): string {
@@ -654,6 +655,7 @@ export function Settings() {
                   )}
                 </div>
               </div>
+              <SyncFolderNote path={cloudSyncPath || null} />
               <p className="settings-help settings-help-tight" style={{ marginTop: '8px' }}>
                 Check that this is the right folder before you sync. Changing how to sync clears it. Spark is a separate app, and syncing with it is still a preview.
               </p>

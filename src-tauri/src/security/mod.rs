@@ -769,26 +769,22 @@ label start:
 
     const CALL: &str = "init python:\n    os.system(\"id\")\n";
 
-    /// Both titles hold the same scripts, so only the number of folders can make a difference. Far
-    /// down, comparing every script with every folder takes some fifty times as long.
+    /// Twice the scripts in twice the folders are twice the work. Comparing every script with every
+    /// folder would make it four times. Counted, because times differ on a busy computer.
     #[test]
     fn many_game_folders_do_not_multiply_the_work() {
-        const SCRIPTS: usize = 6000;
-        let time = |folders: usize| {
+        let steps = |folders: usize| {
             let dir = tempfile::tempdir().unwrap();
-            let title = dir.path().join("a/".repeat(60));
             for i in 0..folders {
-                fs::create_dir_all(title.join(format!("{i}/game"))).unwrap();
+                put(dir.path(), &format!("{i}/game/{i}.rpy"), CALL);
             }
-            for i in 0..SCRIPTS {
-                fs::write(title.join(format!("{}/game/{i}.rpy", i % folders)), CALL).unwrap();
-            }
-            let start = std::time::Instant::now();
-            assert_eq!(audit_game_folder(&title, Some("renpy")).anomaly_count, SCRIPTS);
-            start.elapsed()
+            let (steps, report) = crate::steps::of(|| audit_game_folder(dir.path(), Some("renpy")));
+            assert_eq!(report.anomaly_count, folders);
+            steps
         };
-        let (one, many) = (time(1), time(SCRIPTS));
-        assert!(many < one * 20, "one folder {one:?}, many {many:?}");
+        let (some, twice) = (steps(400), steps(800));
+        assert!(some >= 400, "only {some} steps were counted");
+        assert!(twice <= some * 2 + some / 10, "400 folders {some}, 800 folders {twice}");
     }
 
     /// The way to a folder is checked step by step, so without an end to it a few thousand folders

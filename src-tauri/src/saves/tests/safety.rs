@@ -99,6 +99,20 @@ fn purge_prefers_configured_host_folder_and_leaves_unrelated_files() {
 }
 
 #[test]
+fn removing_a_title_takes_every_cover_of_it_and_no_other() {
+    let temp = tempfile::tempdir().unwrap();
+    let covers = temp.path().join("covers");
+    let own = ["one.jpg", "one.png", "one-v1.jpg", "one-v22.webp"];
+    let others = ["one2.jpg", "two.jpg", "two-one.jpg"];
+    for name in own.iter().chain(&others) {
+        put(&covers.join(name), "cover");
+    }
+    purge_app_data_for_game(temp.path(), "one", None).unwrap();
+    assert!(own.iter().all(|name| !covers.join(name).exists()));
+    assert!(others.iter().all(|name| covers.join(name).exists()));
+}
+
+#[test]
 fn shared_saves_block_purge_before_deleting_any_slots() {
     let temp = tempfile::tempdir().unwrap();
     let game = sample_game(temp.path(), "SharedSlotFixture");

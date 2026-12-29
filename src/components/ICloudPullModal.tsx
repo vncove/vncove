@@ -7,13 +7,23 @@ import { showToast } from '../utils/toast';
 import { formatError } from '../utils/paths';
 import { openExternalUrl } from '../utils/externalUrl';
 import { IconCheck, IconAlertTriangle } from './Icons';
+import { SyncFolderNote } from './SyncFolderNote';
+import './BatchImportModal.css';
 import './ICloudPullModal.css';
 
 interface ICloudPullModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess?: () => void;
+  /** After something was added or downloaded. */
+  onSuccess?: (result: { hasFailures: boolean }) => void;
+  /** Whether the reader wants new titles looked up on VNDB, and whether some still wait for that. */
+  matchVndb: boolean;
+  onMatchVndb: (wanted: boolean) => void;
+  hasMatchesWaiting?: boolean;
 }
+
+/** What the backend answers when the reader stopped a download. */
+const CANCELLED = 'DOWNLOAD_CANCELLED';
 
 function count(n: number, word: string) {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -26,11 +36,15 @@ function pulledMessage({ copied, downloaded }: SparkPullReport) {
   return copied > 0 ? `C${saves}` : null;
 }
 
-export function ICloudPullModal({ isOpen, onClose, onSuccess }: ICloudPullModalProps) {
+export function ICloudPullModal({
+  isOpen, onClose, onSuccess, matchVndb, onMatchVndb, hasMatchesWaiting = false,
+}: ICloudPullModalProps) {
   const { enabled, isSpark, customPath } = useCloudSync();
   const [candidates, setCandidates] = useState<ICloudSparkGameCandidate[]>([]);
   const [loading, setLoading] = useState(false);
   const [pulling, setPulling] = useState<string | null>(null);
+  /** The running import or download, by an id of its own, so that Cancel can't stop a later one. */
+  const [download, setDownload] = useState<{ id: string; isStopping: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [failed, setFailed] = useState<SparkPullReport['failed']>([]);
   const [progressMap, setProgressMap] = useState<Record<string, ICloudDownloadProgress>>({});
@@ -90,63 +104,73 @@ export function ICloudPullModal({ isOpen, onClose, onSuccess }: ICloudPullModalP
   /** Success is for a copy where nothing failed. What failed stays in the window. */
   const report = (result: SparkPullReport, message: string | null) => {
     setFailed(result.failed);
-    if (message) showToast(message, result.failed.length > 0 ? 'info' : 'success');
+    if (result.cancelled) showToast(message ? `Stopped. ${message}` : 'Stopped', 'info');
+    else if (message) showToast(message, result.failed.length > 0 ? 'info' : 'success');
   };
 
-  const handlePullOne = async (candidate: ICloudSparkGameCandidate, downloadBuild: boolean) => {
-    setPulling(candidate.folder_name);
+  /** Run one import or download, which Cancel can stop. `work` gives what failed. */
+  const run = async (key: string, work: (downloadId: string) => Promise<SparkPullReport['failed']>) => {
+    const id = crypto.randomUUID();
+    setPulling(key);
+    setDownload({ id, isStopping: false });
     setFailed([]);
+    setProgressMap({});
     try {
+      const failures = await work(id);
+      await fetchCandidates();
+      onSuccess?.({ hasFailures: failures.length > 0 });
+    } catch (e) {
+      if (e === CANCELLED) showToast('Download cancelled', 'info');
+      else showToast(formatError(e), 'error');
+    } finally {
+      setPulling(null);
+      setDownload(null);
+    }
+  };
+
+  const cancelButton = download && (
+    <button
+      type="button"
+      className="icloud-link-btn icloud-cancel-btn"
+      disabled={download.isStopping}
+      onClick={() => {
+        setDownload({ ...download, isStopping: true });
+        void safeInvoke('cancel_game_download', { downloadId: download.id }).catch(() => {});
+      }}
+    >
+      {download.isStopping ? 'Stopping…' : 'Cancel'}
+    </button>
+  );
+
+  const handlePullOne = (candidate: ICloudSparkGameCandidate, downloadBuild: boolean) =>
+    run(candidate.folder_name, async (downloadId) => {
       const result = await safeInvoke<SparkPullReport>('pull_icloud_spark_game', {
         customPath,
         folderName: candidate.folder_name,
         downloadBuild,
+        downloadId,
       });
       report(result, `Copied saves for ${candidate.title}`);
-      await fetchCandidates();
-      onSuccess?.();
-    } catch (e) {
-      showToast(formatError(e), 'error');
-    } finally {
-      setPulling(null);
-    }
-  };
+      return result.failed;
+    });
 
-  const handleDownloadExistingBuild = async (candidate: ICloudSparkGameCandidate) => {
-    if (!candidate.local_game_id) return;
-    setPulling(candidate.folder_name);
-    setFailed([]);
-    try {
-      await safeInvoke<Game>('download_game_build', {
-        gameId: candidate.local_game_id,
-      });
+  const handleDownloadExistingBuild = (candidate: ICloudSparkGameCandidate) =>
+    run(candidate.folder_name, async (downloadId) => {
+      await safeInvoke<Game>('download_game_build', { gameId: candidate.local_game_id, downloadId });
       showToast(`${candidate.title} is ready to open`, 'success');
-      await fetchCandidates();
-      onSuccess?.();
-    } catch (e) {
-      showToast(formatError(e), 'error');
-    } finally {
-      setPulling(null);
-    }
-  };
+      return [];
+    });
 
-  const handlePullAll = async (downloadBuilds: boolean) => {
-    setPulling('__all__');
-    setFailed([]);
-    try {
+  const handlePullAll = (downloadBuilds: boolean) =>
+    run('__all__', async (downloadId) => {
       const result = await safeInvoke<SparkPullReport>('pull_all_icloud_spark_games', {
         customPath,
         downloadBuilds,
+        downloadId,
       });
       report(result, pulledMessage(result));
-      await fetchCandidates();
-      onSuccess?.();
-    } catch (e) {
-      showToast(formatError(e), 'error');
-    } finally {
-      setPulling(null);
-    }
-  };
+      return result.failed;
+    });
 
   const unimportedCount = candidates.filter((c) => !c.already_in_library).length;
   const uninstalledCount = candidates.filter((c) => !c.is_installed).length;
@@ -169,6 +193,8 @@ export function ICloudPullModal({ isOpen, onClose, onSuccess }: ICloudPullModalP
           itch.io address. To add an address, edit the title’s details.
         </p>
       </div>
+
+      <SyncFolderNote path={customPath} />
 
       {error && (
         <p className="modal-error" role="alert">
@@ -208,6 +234,7 @@ export function ICloudPullModal({ isOpen, onClose, onSuccess }: ICloudPullModalP
             </div>
             {uninstalledCount > 0 && (
               <div className="icloud-banner-actions">
+                {pulling === '__all__' && cancelButton}
                 {downloadableCount > 0 && (
                   <button
                     type="button"
@@ -235,6 +262,17 @@ export function ICloudPullModal({ isOpen, onClose, onSuccess }: ICloudPullModalP
               </div>
             )}
           </div>
+
+          {(unimportedCount > 0 || hasMatchesWaiting) && (
+            <label className="batch-opt icloud-match-option">
+              <input
+                type="checkbox"
+                checked={matchVndb}
+                onChange={(e) => onMatchVndb(e.target.checked)}
+              />
+              <span>Find covers and details on VNDB afterwards</span>
+            </label>
+          )}
 
           <div className="icloud-candidates-list">
             {candidates.map((c) => {
@@ -337,8 +375,11 @@ export function ICloudPullModal({ isOpen, onClose, onSuccess }: ICloudPullModalP
                       </div>
                       <div className="icloud-progress-detail">
                         <span>{activeProgress.message}</span>
-                        <span className="icloud-progress-pct">
-                          {Math.round(activeProgress.percent)}%
+                        <span className="icloud-progress-end">
+                          <span className="icloud-progress-pct">
+                            {Math.round(activeProgress.percent)}%
+                          </span>
+                          {pulling !== '__all__' && activeProgress.can_cancel && cancelButton}
                         </span>
                       </div>
                     </div>

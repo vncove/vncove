@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useUiPrefsStore, spoilerGroups, spoilerLevels, spoilerLabels, type SpoilerGroup } from '../stores/uiPrefsStore';
 import './Spoilers.css';
 
 /** The heading around it is the caller's, so the legend is only read aloud. */
 export function SpoilerPreferences() {
+  const radioName = useId();
   const allowed = useUiPrefsStore(s => s.spoilerAccess);
   const set = useUiPrefsStore(s => s.setSpoilerAccess);
   const active = Object.entries(spoilerLevels).find(([, access]) =>
@@ -16,7 +17,7 @@ export function SpoilerPreferences() {
       <div className="spoiler-levels">
         {Object.entries(spoilerLevels).map(([level, access]) => (
           <label key={level}>
-            <input type="radio" name="spoiler-level" checked={active === level}
+            <input type="radio" name={radioName} checked={active === level}
               onChange={() => set(access)} />
             <span><strong>{level}</strong>
               <small>{levelDescriptions[level]}</small>

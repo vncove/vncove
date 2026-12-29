@@ -282,6 +282,11 @@
   color: var(--ink-faint);
 }
 
+.batch-row-join {
+  margin-top: 4px;
+  font-size: 12px;
+}
+
 .batch-options-panel {
   border: 1px solid var(--line);
   border-radius: var(--radius);

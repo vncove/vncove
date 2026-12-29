@@ -32,8 +32,16 @@ pub struct BatchScanCandidate {
     pub matched_game_id: Option<String>,
     pub matched_game_title: Option<String>,
     pub match_reason: Option<String>,
+    /// The title that has only the saves of this game, for the reader to agree to.
+    pub joins: Option<JoinTarget>,
     pub duplicate_in_batch: bool,
     pub selected_by_default: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct JoinTarget {
+    pub id: String,
+    pub title: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -299,6 +307,7 @@ fn build_dir_candidate(
         matched_game_id,
         matched_game_title,
         match_reason,
+        joins: None,
         duplicate_in_batch: false,
         selected_by_default,
     }
@@ -334,6 +343,7 @@ fn build_zip_candidate(
         matched_game_id,
         matched_game_title,
         match_reason,
+        joins: None,
         duplicate_in_batch: false,
         selected_by_default,
     }
@@ -566,6 +576,8 @@ where
     }
     let mut first_selected: HashSet<String> = HashSet::new();
     for c in &mut candidates {
+        let waiting = crate::imports::waiting_title(&c.title, &c.engine, None, existing_games);
+        c.joins = waiting.map(|game| JoinTarget { id: game.id.clone(), title: game.title.clone() });
         let key = title_extract::normalize_key(&c.title);
         if key.len() >= 3 && title_counts.get(&key).copied().unwrap_or(0) > 1 {
             c.duplicate_in_batch = true;
@@ -727,6 +739,26 @@ mod tests {
         assert!(titles.contains(&"Beta Quest"), "titles={titles:?}");
         assert!(summary.candidates.iter().any(|c| c.is_zip && c.engine == "renpy"));
         assert!(summary.candidates.iter().all(|c| c.selected_by_default));
+    }
+
+    #[test]
+    fn a_game_that_a_title_has_the_saves_of_is_offered_to_it() {
+        let temp = tempfile::tempdir().unwrap();
+        let saves = temp.path().join("library/Paper Boat");
+        std::fs::create_dir_all(saves.join("game/saves")).unwrap();
+        for name in ["Paper Boat", "Paper Boat+"] {
+            let game = temp.path().join("new").join(name).join("game");
+            std::fs::create_dir_all(&game).unwrap();
+            std::fs::write(game.join("script.rpy"), format!("define config.name = \"{name}\"")).unwrap();
+        }
+        let options = crate::GameFeatureOptions::default();
+        let title = crate::new_game_from_import(&saves, Some("Paper Boat".into()), Some(Engine::RenPy), &options).unwrap();
+        let title = Game { missing_build: true, ..title };
+        let cancel = Arc::new(AtomicBool::new(false));
+        let found = discover_batch_sources(&[temp.path().join("new")], std::slice::from_ref(&title), "scan", &cancel, |_| {}, |_| {});
+        let mut joins: Vec<_> = found.candidates.into_iter().map(|c| (c.title, c.joins.map(|to| to.id))).collect();
+        joins.sort();
+        assert_eq!(joins, [("Paper Boat".into(), Some(title.id)), ("Paper Boat+".into(), None)]);
     }
 
     #[test]

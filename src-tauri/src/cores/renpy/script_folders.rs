@@ -23,14 +23,34 @@ const MOST_QUESTIONS: usize = 100_000;
 #[derive(Debug, Default)]
 pub struct ScriptFolders {
     /// By their own names, as a list of the folder above gives them.
-    pub folders: HashSet<PathBuf>,
+    pub folders: FolderSet,
     /// More of them, which also hold the program, so that Ren'Py's own scripts and logs are there too.
     /// The same folder can be in both, for another program.
-    pub with_program: HashSet<PathBuf>,
+    pub with_program: FolderSet,
     /// Ren'Py itself lies beside a program here.
     pub has_renpy: bool,
     /// False if there were too many names to look for.
     pub is_whole: bool,
+}
+
+/// Folders to look one up in. A title can have thousands of them and of scripts, so nothing may go
+/// through all of them for each script: a test counts every look at one.
+#[derive(Debug, Default)]
+pub struct FolderSet(HashSet<PathBuf>);
+
+impl FolderSet {
+    pub fn contains(&self, folder: &Path) -> bool {
+        crate::steps::count();
+        self.0.contains(folder)
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &PathBuf> {
+        self.0.iter().inspect(|_| crate::steps::count())
+    }
+
+    fn insert(&mut self, folder: PathBuf) {
+        self.0.insert(folder);
+    }
 }
 
 /// Every folder of a title that Ren'Py could run scripts from. Which one it is can depend on the
@@ -46,7 +66,7 @@ pub fn script_folders(title: &Path) -> ScriptFolders {
     }
     for above in games.iter().filter_map(|game| game.parent()) {
         let above = search.place(search.own_name(above.to_path_buf()));
-        found.folders.extend(search.folder(&above, "game").unwrap_or_default());
+        found.folders.0.extend(search.folder(&above, "game").unwrap_or_default());
     }
 
     // A build in a folder of the title's. Others have Python files too, such as Ren'Py itself.

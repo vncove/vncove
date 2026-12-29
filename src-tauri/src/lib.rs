@@ -84,6 +84,9 @@ pub mod updates;
 pub mod renpy_sdk;
 pub mod game_files;
 pub mod security;
+mod downloads;
+mod imports;
+mod steps;
 mod telemetry;
 #[cfg(test)]
 mod link_tests;
@@ -97,7 +100,7 @@ pub struct AppState {
     pub db: Mutex<Option<Connection>>,
 }
 
-fn with_db<F, T>(state: &State<AppState>, f: F) -> Result<T, String>
+fn with_db<F, T>(state: &AppState, f: F) -> Result<T, String>
 where
     F: FnOnce(&Connection) -> Result<T, String>,
 {
@@ -320,6 +323,9 @@ pub struct CommitImportRequest {
     pub itch_url: Option<String>,
     pub patreon_url: Option<String>,
     pub options: GameFeatureOptions,
+    /// The reader was shown the titles it could be and said that it is none of them.
+    #[serde(default)]
+    pub is_another_game: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -470,11 +476,8 @@ fn finalize_sandbox(app: &AppHandle, game: &Game) -> Result<(), String> {
     Ok(())
 }
 
-fn apply_vndb_detail(game: &mut Game, detail: vndb::VndbDetail, cover_path: Option<String>) {
+fn apply_vndb_detail(game: &mut Game, detail: vndb::VndbDetail) {
     game.vndb_id = Some(detail.id);
-    if let Some(p) = cover_path {
-        game.cover_image = Some(p);
-    }
     if let Some(desc) = detail.description {
         game.vndb_description = Some(desc);
     }
@@ -504,6 +507,32 @@ fn apply_vndb_detail(game: &mut Game, detail: vndb::VndbDetail, cover_path: Opti
     if !detail.tags.is_empty() {
         game.tags = detail.tags;
     }
+    // An address that the reader entered stays.
+    for (known, found) in [(&mut game.itch_url, detail.itch_url), (&mut game.patreon_url, detail.patreon_url)] {
+        if known.as_deref().is_none_or(|known| known.trim().is_empty()) {
+            *known = found;
+        }
+    }
+}
+
+/// How long linking waits for the cover. After that it arrives by itself.
+const COVER_PATIENCE: Duration = Duration::from_secs(2);
+
+/// Use the cover of the VNDB entry that `linked` was just linked to, unless the title is gone, has
+/// another cover or was linked to something else since.
+fn set_arrived_cover(
+    conn: &rusqlite::Connection,
+    app_data: &Path,
+    linked: &Game,
+    cover: &vndb::Cover,
+) -> Result<Option<Game>, String> {
+    let now = db::get_game(conn, &linked.id).map_err(|e| e.to_string())?;
+    let unchanged = |now: &Game| now.vndb_id == linked.vndb_id && now.cover_image == linked.cover_image;
+    let Some(mut game) = now.filter(unchanged) else { return Ok(None) };
+    let vndb_id = game.vndb_id.as_deref().ok_or("The title isn’t linked to VNDB.")?;
+    game.cover_image = Some(cover.save(app_data, &game.id, vndb_id)?);
+    db::update_game(conn, &game).map_err(|e| e.to_string())?;
+    Ok(Some(game))
 }
 
 async fn link_vndb_internal(
@@ -514,25 +543,56 @@ async fn link_vndb_internal(
 ) -> Result<Game, String> {
     let detail = vndb::get_vn(vndb_id).await?;
 
-    let cover_path = if let Some(url) = &detail.cover_image_url {
-        let app_data_dir = app_data(app)?;
-        vndb::download_cover(url, &app_data_dir, game_id).await.ok()
-    } else {
-        None
-    };
-
-    with_db(state, |conn| {
+    let cover_url = detail.cover_image_url.clone();
+    let linked = with_db(state, |conn| {
         let mut game = db::get_game(conn, game_id)
             .map_err(|e| e.to_string())?
             .ok_or_else(|| format!("Game not found: {}", game_id))?;
 
-        apply_vndb_detail(&mut game, detail, cover_path);
+        apply_vndb_detail(&mut game, detail);
 
         db::update_game(conn, &game).map_err(|e| e.to_string())?;
         db::get_game(conn, game_id)
             .map_err(|e| e.to_string())?
             .ok_or_else(|| "Failed to read back game after VNDB link".into())
-    })
+    })?;
+    let Some(url) = cover_url else { return Ok(linked) };
+
+    let (app_for_cover, ad, title) = (app.clone(), app_data(app)?, linked.clone());
+    let arrives = tokio::spawn(async move {
+        let cover = vndb::download_cover(&url).await.ok()?;
+        let state = app_for_cover.state::<AppState>();
+        let game = with_db(&state, |conn| set_arrived_cover(conn, &ad, &title, &cover)).ok()??;
+        let _ = app_for_cover.emit("vncove-cover-arrived", &game);
+        Some(game)
+    });
+    // Running out of patience doesn't stop the download.
+    let arrived = tokio::time::timeout(COVER_PATIENCE, arrives).await;
+    Ok(arrived.ok().and_then(Result::ok).flatten().unwrap_or(linked))
+}
+
+/// Add an import to the library and set it up. A copy that VNCove made for it goes if that fails.
+async fn add_import(app: &AppHandle, state: &State<'_, AppState>, import: imports::Import) -> Result<Game, String> {
+    let ad = app_data(app)?;
+    let game = import.game.clone();
+    let added = match imports::add(state, &ad, import).await {
+        Ok(added) => added,
+        Err(e) => {
+            imports::discard_copy(&game, resolve_library_path(app, state, None).ok(), &ad);
+            return Err(e);
+        }
+    };
+    let game = added.game;
+    note_install(app, &game);
+    // It is in the library now, and opening it makes these folders too.
+    let _ = finalize_sandbox(app, &game);
+    if let Some(note) = added.note {
+        let _ = app.emit("vncove-import-note", note);
+    }
+    if let Some(warning) = added.warning {
+        let _ = app.emit("vncove-import-warning", warning);
+    }
+    Ok(game)
 }
 
 /// Whether a title is only the name of the title’s folder and looks like one. Any other one was typed, or came from the
@@ -849,6 +909,14 @@ fn notify_bundle_warning(app: &AppHandle, root: &Path) {
     }
 }
 
+/// Refuse a folder that is already in the library, before anything is copied from it.
+async fn check_source_is_new(state: &AppState, source: &Path) -> Result<(), String> {
+    let library = with_db(state, |conn| db::get_all_games(conn).map_err(|e| e.to_string()))?;
+    let source = source.to_path_buf();
+    let check = move || imports::check_new_folder(&scanner::resolve_game_root(&source), &library);
+    tokio::task::spawn_blocking(check).await.map_err(|e| e.to_string())?
+}
+
 /// Wizard finish: install + apply metadata + options.
 async fn commit_import(
     request: CommitImportRequest,
@@ -859,14 +927,13 @@ async fn commit_import(
     if !chosen::exists(&source) {
         return Err(format!("Source not found: {}", source.display()));
     }
-    let is_zip = chosen::is_file(&source)
-        && source
-            .extension()
-            .and_then(|e| e.to_str())
-            .map(|e| e.eq_ignore_ascii_case("zip"))
-            .unwrap_or(false);
+    let is_zip = imports::is_zip(&source);
+    if !is_zip {
+        check_source_is_new(&state, &source).await?;
+    }
 
     let opts = request.options;
+    let chosen_source = source.clone();
     let game_root = if is_zip {
         let lib = resolve_library_path(&app, &state, None)?;
         let _ = app.emit(
@@ -945,17 +1012,9 @@ async fn commit_import(
         game.patreon_url = Some(u);
     }
 
-    let game = with_db(&state, |conn| {
-        installs::add(conn, &game)?;
-        db::get_game(conn, &game.id)
-            .map_err(|e| e.to_string())?
-            .ok_or_else(|| "Failed to read back imported game".into())
-    })?;
-    note_install(&app, &game);
-
-    finalize_sandbox(&app, &game)?;
-
-    let mut game = game;
+    let join = if request.is_another_game { imports::Join::Never } else { imports::Join::IfCertain };
+    let import = imports::Import::new(game, &chosen_source, request.vndb_id.clone(), join);
+    let mut game = add_import(&app, &state, import).await?;
     if let Some(ref vndb_id) = request.vndb_id {
         if !vndb_id.trim().is_empty() {
             if let Ok(linked) = link_vndb_internal(&game.id, vndb_id.trim(), &app, &state).await {
@@ -1002,6 +1061,9 @@ pub struct BatchImportItem {
     pub engine: String,
     pub version: Option<String>,
     pub is_zip: bool,
+    /// The title with only saves that this is the game for, if the reader agreed to that.
+    #[serde(default)]
+    pub join_game_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -1395,7 +1457,10 @@ async fn commit_batch_import(
             continue;
         }
 
-        let resolved_root: Result<PathBuf, String> = if item.is_zip {
+        let is_new = if item.is_zip { Ok(()) } else { check_source_is_new(&state, &source).await };
+        let resolved_root: Result<PathBuf, String> = if let Err(why) = is_new {
+            Err(why)
+        } else if item.is_zip {
             let lib = library_dir
                 .clone()
                 .ok_or_else(|| "Library folder not configured".to_string())?;
@@ -1494,17 +1559,14 @@ async fn commit_batch_import(
         .map_err(|e| format!("Prepare task failed: {e}"))
         .and_then(|r| r);
 
-        let game_res = prepared_game.and_then(|game| {
-            let saved = with_db(&state, |conn| {
-                installs::add(conn, &game)?;
-                db::get_game(conn, &game.id)
-                    .map_err(|e| e.to_string())?
-                    .ok_or_else(|| "Failed to read back imported game".into())
-            })?;
-            note_install(&app, &saved);
-            let _ = finalize_sandbox(&app, &saved);
-            Ok(saved)
-        });
+        let game_res = match prepared_game {
+            Ok(game) => {
+                let join = item.join_game_id.clone().map_or(imports::Join::Never, imports::Join::With);
+                let import = imports::Import::new(game, &source, None, join);
+                add_import(&app, &state, import).await
+            }
+            Err(e) => Err(e),
+        };
 
         match game_res {
             Ok(saved) => imported_games.push(saved),
@@ -1578,12 +1640,7 @@ async fn update_install(
     if !chosen::exists(&source) {
         return Err(format!("Source not found: {}", source.display()));
     }
-    let is_zip = chosen::is_file(&source)
-        && source
-            .extension()
-            .and_then(|e| e.to_str())
-            .map(|e| e.eq_ignore_ascii_case("zip"))
-            .unwrap_or(false);
+    let is_zip = imports::is_zip(&source);
 
     let ad = app_data(&app)?;
     let library = with_db(&state, |conn| {
@@ -1930,10 +1987,7 @@ fn delete_game(
     } else {
         // The sandbox, the private copy and the history stay, as the reader is told.
         // A custom cover can refer to a game or user file. Only discard our own cache.
-        for ext in ["jpg", "png"] {
-            let covers = app_data.join("covers");
-            let _ = GameFiles::default().and(&covers).remove_file(&covers.join(format!("{}.{ext}", game.id)));
-        }
+        let _ = saves::remove_covers(&app_data, &game.id);
     }
 
     security::approval::forget(&app_data, &id);
@@ -3549,17 +3603,19 @@ async fn pull_icloud_spark_game(
     custom_path: Option<String>,
     folder_name: String,
     download_build: bool,
+    download_id: Option<String>,
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<saves::spark_sync::PullReport, String> {
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = (custom_path, folder_name, download_build, app, state);
+        let _ = (custom_path, folder_name, download_build, download_id, app, state);
         return Err("iCloud sync is currently only supported on macOS".into());
     }
 
     #[cfg(target_os = "macos")]
     {
+    let cancel = downloads::Cancel::new(download_id);
     let lib_dir = resolve_library_path(&app, &state, None)?;
     let ad = app_data(&app)?;
     let app_for_progress = app.clone();
@@ -3576,17 +3632,12 @@ async fn pull_icloud_spark_game(
         &folder_name,
         &lib_dir,
         &ad,
-        download_build,
+        download_build.then_some(&cancel),
         linked,
         move |pct, msg| {
             let _ = app_for_progress.emit(
                 "icloud-download-progress",
-                saves::spark_sync::ICloudDownloadProgress {
-                    folder_name: folder_clone.clone(),
-                    title: saves::spark_sync::folder_to_title(&folder_clone),
-                    percent: pct,
-                    message: msg.to_string(),
-                },
+                saves::spark_sync::ICloudDownloadProgress::new(&folder_clone, saves::spark_sync::folder_to_title(&folder_clone), pct, msg),
             );
         },
     ).await?;
@@ -3605,17 +3656,19 @@ async fn pull_icloud_spark_game(
 async fn pull_all_icloud_spark_games(
     custom_path: Option<String>,
     download_builds: Option<bool>,
+    download_id: Option<String>,
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<saves::spark_sync::PullReport, String> {
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = (custom_path, download_builds, app, state);
+        let _ = (custom_path, download_builds, download_id, app, state);
         return Ok(Default::default());
     }
 
     #[cfg(target_os = "macos")]
     {
+    let cancel = downloads::Cancel::new(download_id);
     let download_builds = download_builds.unwrap_or(true);
     let lib_dir = resolve_library_path(&app, &state, None)?;
     let ad = app_data(&app)?;
@@ -3631,6 +3684,10 @@ async fn pull_all_icloud_spark_games(
         if !saves::spark_sync::pulls_with_all(&candidate, download_builds) {
             continue;
         }
+        if cancel.is_requested() {
+            report.cancelled = true;
+            break;
+        }
         let app_for_progress = app.clone();
         let folder_clone = candidate.folder_name.clone();
         let linked = saves::spark_sync::find_library_match(&existing_games, &root, &candidate.folder_name);
@@ -3644,20 +3701,19 @@ async fn pull_all_icloud_spark_games(
             &candidate.folder_name,
             &lib_dir,
             &ad,
-            download_builds,
+            download_builds.then_some(&cancel),
             linked,
             move |pct, msg| {
                 let _ = app_for_progress.emit(
                     "icloud-download-progress",
-                    saves::spark_sync::ICloudDownloadProgress {
-                        folder_name: folder_clone.clone(),
-                        title: saves::spark_sync::folder_to_title(&folder_clone),
-                        percent: pct,
-                        message: msg.to_string(),
-                    },
+                    saves::spark_sync::ICloudDownloadProgress::new(&folder_clone, saves::spark_sync::folder_to_title(&folder_clone), pct, msg),
                 );
             },
         ).await;
+        if pulled.as_ref().is_err_and(|e| e == downloads::CANCELLED) {
+            report.cancelled = true;
+            break;
+        }
         let linked = linked.map(|game| game.id.as_str());
         let saved = pulled.and_then(|pulled| {
             with_db(&state, |conn| db::save_pulled_game(conn, linked, &pulled.game).map_err(|e| e.to_string()))?;
@@ -3671,13 +3727,26 @@ async fn pull_all_icloud_spark_games(
     }
 }
 
+/// Which folder VNCove uses for the sync folder that the reader chose.
+#[tauri::command]
+async fn get_sync_folder(path: String) -> Result<saves::spark_sync::SyncFolder, String> {
+    tokio::task::spawn_blocking(move || saves::spark_sync::chosen_folder(path)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn cancel_game_download(download_id: String) {
+    downloads::cancel(download_id);
+}
+
 #[tauri::command]
 async fn download_game_build(
     game_id: String,
+    download_id: Option<String>,
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<Game, String> {
-    let mut game = with_db(&state, |conn| {
+    let cancel = downloads::Cancel::new(download_id);
+    let game = with_db(&state, |conn| {
         db::get_game(conn, &game_id)
             .map_err(|e| e.to_string())?
             .ok_or_else(|| format!("Game not found: {}", game_id))
@@ -3693,37 +3762,34 @@ async fn download_game_build(
     let app_for_progress = app.clone();
     let title_clone = game.title.clone();
 
-    let (dl_url, filename) = saves::spark_sync::resolve_itch_direct_download(&itch_url).await?;
+    let (dl_url, filename) = cancel.unless(saves::spark_sync::resolve_itch_direct_download(&itch_url)).await?;
 
     let extracted_root = saves::spark_sync::download_and_extract_game(
         &dl_url,
         &filename,
         &ad,
         &lib_dir,
+        &cancel,
         move |pct, msg| {
             let _ = app_for_progress.emit(
                 "icloud-download-progress",
-                saves::spark_sync::ICloudDownloadProgress {
-                    folder_name: game_id.clone(),
-                    title: title_clone.clone(),
-                    percent: pct,
-                    message: msg.to_string(),
-                },
+                saves::spark_sync::ICloudDownloadProgress::new(&game_id, title_clone.clone(), pct, msg),
             );
         },
     ).await?;
 
     let _held = hold_title(&ad, &game.id).await?;
-    saves::carry_install_saves(Path::new(&game.path), &extracted_root, &Engine::RenPy, &ad, &game.id)?;
-    let old_game = game.clone();
-    game.path = extracted_root.to_string_lossy().into_owned();
-    saves::history::follow_update(&old_game, &game, &ad)?;
-    game.missing_build = false;
-
-    let game_clone = game.clone();
-    with_db(&state, |conn| {
-        db::update_game(conn, &game_clone).map_err(|e| e.to_string())
-    })?;
+    // The reader may have changed or removed the title since, and its cover can arrive at any time.
+    let now = || {
+        with_db(&state, |conn| db::get_game(conn, &game.id).map_err(|e| e.to_string()))?
+            .ok_or_else(|| "This title was removed during the download.".to_string())
+    };
+    let old_game = now()?;
+    saves::carry_install_saves(Path::new(&old_game.path), &extracted_root, &Engine::RenPy, &ad, &old_game.id)?;
+    let path = extracted_root.to_string_lossy().into_owned();
+    saves::history::follow_update(&old_game, &Game { path: path.clone(), ..old_game.clone() }, &ad)?;
+    let game = Game { path, missing_build: false, ..now()? };
+    with_db(&state, |conn| db::update_game(conn, &game).map_err(|e| e.to_string()))?;
 
     let _ = app.emit("library-changed", ());
     Ok(game)
@@ -5009,32 +5075,33 @@ fn toggle_game_sandbox(
     if game.sandboxed == enabled {
         return Ok(game);
     }
-    saves::history::require_closed(&game)?;
-    if enabled {
-        sandbox::ensure_sandbox_dirs(&ad, &game.id)?;
-    }
-    saves::history::protect(&game, &ad, "Before changing save locations")?;
-    saves::migrate_sandbox_toggle(&ad, &game, enabled)?;
-    if !enabled {
-        private_copy::note_played_outside(&ad, &game.id)?;
-    }
+    move_saves_for_sandbox(&ad, &game, enabled)?;
+    with_db(&state, |conn| note_sandbox(conn, &game.id, enabled))
+}
 
+/// Take a title's saves into its sandbox or out of it. The caller holds the title.
+fn move_saves_for_sandbox(ad: &Path, game: &Game, enabled: bool) -> Result<(), String> {
+    saves::history::require_closed(game)?;
+    if enabled {
+        sandbox::ensure_sandbox_dirs(ad, &game.id)?;
+    }
+    saves::history::protect(game, ad, "Before changing save locations")?;
+    saves::migrate_sandbox_toggle(ad, game, enabled)?;
+    if !enabled {
+        private_copy::note_played_outside(ad, &game.id)?;
+    }
+    Ok(())
+}
+
+/// The other half of `move_saves_for_sandbox`.
+fn note_sandbox(conn: &rusqlite::Connection, id: &str, enabled: bool) -> Result<Game, String> {
     let mut fields = serde_json::Map::new();
     fields.insert("sandboxed".into(), serde_json::Value::Bool(enabled));
-    let update = UpdateGame {
-        id: game_id,
-        fields,
-    };
-
-    let updated = with_db(&state, |conn| {
-        // The reader has just moved the saves themselves.
-        sandbox::note_left_behind(conn, &game.id, None)?;
-        db::apply_game_update(conn, &update)
-            .map_err(|e| e.to_string())?
-            .ok_or_else(|| "Failed to update game sandbox state".into())
-    })?;
-
-    Ok(updated)
+    // The reader has just moved the saves themselves.
+    sandbox::note_left_behind(conn, id, None)?;
+    db::apply_game_update(conn, &UpdateGame { id: id.into(), fields })
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "Failed to update game sandbox state".into())
 }
 
 /// The private copy of a title that changes its own files. Nothing for any other title.
@@ -5104,6 +5171,8 @@ pub fn run() {
                 .app_data_dir()
                 .map_err(|e| Box::new(e) as Box<dyn std::error::Error>)?;
             chosen::create_dir_all(&app_data_dir)?;
+            let data = app_data_dir.clone();
+            std::thread::spawn(move || downloads::clear_leftovers(&data));
             telemetry::start(&app_data_dir);
             let conn = db::init_db(&app_data_dir)
                 .map_err(|e| Box::new(e) as Box<dyn std::error::Error>)?;
@@ -5291,6 +5360,7 @@ pub fn run() {
             pickers::pick_game_source,
             pickers::pick_game_folder,
             pickers::pick_sync_folder,
+            get_sync_folder,
             pickers::pick_library_folder,
             pickers::pick_file,
             pickers::pick_export_file,
@@ -5323,6 +5393,7 @@ pub fn run() {
             pull_icloud_spark_game,
             pull_all_icloud_spark_games,
             download_game_build,
+            cancel_game_download,
             get_cores_catalog,
             telemetry::commands::backup_save,
             telemetry::commands::restore_save,
@@ -5500,12 +5571,59 @@ mod tests {
         let mut game = new_game_from_import(temp.path(), None, None, &GameFeatureOptions::default()).unwrap();
         let mut link = |status: &str| {
             let detail = serde_json::json!({ "id": "v1", "title": "Title", "dev_status": status, "dev_status_label": "" });
-            apply_vndb_detail(&mut game, serde_json::from_value(detail).unwrap(), None);
+            apply_vndb_detail(&mut game, serde_json::from_value(detail).unwrap());
             game.dev_status.clone()
         };
         assert_eq!(link("in_development"), "in_development");
         assert_eq!(link("unknown"), "in_development");
         assert_eq!(link("completed"), "completed");
+    }
+
+    #[test]
+    fn vndb_fills_in_store_pages_but_replaces_none() {
+        let temp = tempfile::tempdir().unwrap();
+        let detail = || serde_json::json!({
+            "id": "v1", "title": "Title", "dev_status": "unknown", "dev_status_label": "",
+            "itch_url": "https://studio.itch.io/game", "patreon_url": "https://www.patreon.com/vndb",
+        });
+        let own = Some("https://creator.itch.io/game".to_string());
+        for (known, itch) in [(None, "https://studio.itch.io/game"), (Some(" ".into()), "https://studio.itch.io/game"), (own, "https://creator.itch.io/game")] {
+            let mut game = new_game_from_import(temp.path(), None, None, &GameFeatureOptions::default()).unwrap();
+            game.itch_url = known;
+            apply_vndb_detail(&mut game, serde_json::from_value(detail()).unwrap());
+            assert_eq!(game.itch_url.as_deref(), Some(itch));
+            assert_eq!(game.patreon_url.as_deref(), Some("https://www.patreon.com/vndb"));
+        }
+    }
+
+    #[test]
+    fn a_late_cover_replaces_nothing_the_reader_did_meanwhile() {
+        let cover = vndb::Cover::of(b"from VNDB");
+        type Change = fn(&rusqlite::Connection, Game);
+        let cases: [(&str, Option<&str>, Change, bool); 6] = [
+            ("nothing", None, |_, _| {}, true),
+            ("nothing, and it had a cover", Some("/covers/old.png"), |_, _| {}, true),
+            ("something else", None, |conn, game| db::update_game(conn, &Game { notes: Some("New".into()), ..game }).unwrap(), true),
+            ("chose a cover", None, |conn, game| db::update_game(conn, &Game { cover_image: Some("/mine.png".into()), ..game }).unwrap(), false),
+            ("linked another entry", None, |conn, game| db::update_game(conn, &Game { vndb_id: Some("v2".into()), ..game }).unwrap(), false),
+            ("removed the title", None, |conn, game| db::delete_game(conn, &game.id).unwrap(), false),
+        ];
+        for (case, had, change, arrives) in cases {
+            let temp = tempfile::tempdir().unwrap();
+            let conn = db::init_db(temp.path()).unwrap();
+            let mut linked = new_game_from_import(temp.path(), None, None, &GameFeatureOptions::default()).unwrap();
+            (linked.vndb_id, linked.cover_image) = (Some("v1".into()), had.map(Into::into));
+            db::add_game(&conn, &linked).unwrap();
+            change(&conn, linked.clone());
+            let before = db::get_game(&conn, &linked.id).unwrap();
+
+            let shown = set_arrived_cover(&conn, temp.path(), &linked, &cover).unwrap();
+            let after = db::get_game(&conn, &linked.id).unwrap();
+            let file = temp.path().join("covers").join(format!("{}-v1.jpg", linked.id));
+            assert_eq!((shown.is_some(), file.exists()), (arrives, arrives), "{case}");
+            let expected = before.map(|game| if arrives { Game { cover_image: Some(file.to_string_lossy().into()), ..game } } else { game });
+            assert_eq!(serde_json::to_value(after).unwrap(), serde_json::to_value(expected).unwrap(), "{case}");
+        }
     }
 
     #[test]
