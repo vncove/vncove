@@ -3644,8 +3644,9 @@ async fn pull_icloud_spark_game(
     ).await?;
 
     let linked = linked.map(|game| game.id.as_str());
-    with_db(&state, |conn| db::save_pulled_game(conn, linked, &game).map_err(|e| e.to_string()))?;
+    let saved = with_db(&state, |conn| db::save_pulled_game(conn, linked, &game).map_err(|e| e.to_string()))?;
     let mut report = saves::spark_sync::PullReport::default();
+    report.note_added(linked, &saved);
     report.add(game.title, Ok(download));
 
     let _ = app.emit("library-changed", ());
@@ -3717,7 +3718,8 @@ async fn pull_all_icloud_spark_games(
         }
         let linked = linked.map(|game| game.id.as_str());
         let saved = pulled.and_then(|pulled| {
-            with_db(&state, |conn| db::save_pulled_game(conn, linked, &pulled.game).map_err(|e| e.to_string()))?;
+            let saved = with_db(&state, |conn| db::save_pulled_game(conn, linked, &pulled.game).map_err(|e| e.to_string()))?;
+            report.note_added(linked, &saved);
             Ok(pulled.download)
         });
         report.add(candidate.title, saved);

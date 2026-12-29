@@ -71,10 +71,13 @@ export function VndbMatchModal({
   const isBatch = games.length > 1;
   const currentGame = games[index] ?? null;
 
-  // Reset queue state whenever modal opens with a new list
+  // Reset queue state whenever modal opens with a new list. Titles added to the end leave it where it is.
   const gamesKey = games.map((g) => g.id).join(',');
+  const shownKey = useRef('');
   useEffect(() => {
-    if (!isOpen) return;
+    const isLonger = isOpen && shownKey.current !== '' && gamesKey.startsWith(`${shownKey.current},`);
+    shownKey.current = isOpen ? gamesKey : '';
+    if (!isOpen || isLonger) return;
     setIndex(0);
     linkedCountRef.current = 0;
     skippedCountRef.current = 0;

@@ -853,6 +853,8 @@ export interface SparkPullReport {
   copied: number;
   /** Games that were downloaded. */
   downloaded: number;
+  /** The IDs of the titles that are new in the library. */
+  added: string[];
   failed: { title: string; saves_copied: boolean; reason: string }[];
   /** The reader stopped it before the end. */
   cancelled?: boolean;
