@@ -133,6 +133,29 @@ describe('VndbMatchModal', () => {
     });
   });
 
+  it('keeps its place when more titles are added, and starts over for a new list', async () => {
+    const [first, second, third] = ['one', 'two', 'three'].map((id) => ({ ...MOCK_GAMES[0], id, title: `Paper Boat ${id}`, vndb_id: null }));
+    const invoke = vi.spyOn(tauriHook, 'safeInvoke').mockResolvedValue({ extracted_title: '', query_titles: [], candidates: [], auto_linked_id: null });
+    const modal = (games: typeof MOCK_GAMES) => <VndbMatchModal isOpen={games.length > 0} games={games} onClose={() => {}} />;
+    const { rerender } = render(modal([first, second]));
+    fireEvent.click(await screen.findByRole('button', { name: 'Skip' }));
+    expect(await screen.findByDisplayValue(second.title)).toBeInTheDocument();
+    rerender(modal([first, second, third]));
+    expect(await screen.findByDisplayValue(second.title)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(await screen.findByDisplayValue(third.title)).toBeInTheDocument();
+    expect(invoke.mock.calls.map(([, args]) => args?.gameId)).toEqual(['one', 'two', 'three']);
+
+    // Another list, while it is open or after it was closed.
+    rerender(modal([second, first]));
+    expect(await screen.findByDisplayValue(second.title)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(await screen.findByDisplayValue(first.title)).toBeInTheDocument();
+    rerender(modal([]));
+    rerender(modal([second, first, third]));
+    expect(await screen.findByDisplayValue(second.title)).toBeInTheDocument();
+  });
+
   it('asks for confirmation before Finish later skips remaining titles', async () => {
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const games = [

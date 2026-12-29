@@ -15,7 +15,8 @@ interface ICloudPullModalProps {
   isOpen: boolean;
   onClose: () => void;
   /** After something was added or downloaded. */
-  onSuccess?: (result: { hasFailures: boolean }) => void;
+  /** `added` has the IDs of the titles that are new in the library. */
+  onSuccess?: (result: { hasFailures: boolean; added: string[] }) => void;
   /** Whether the reader wants new titles looked up on VNDB, and whether some still wait for that. */
   matchVndb: boolean;
   onMatchVndb: (wanted: boolean) => void;
@@ -108,17 +109,17 @@ export function ICloudPullModal({
     else if (message) showToast(message, result.failed.length > 0 ? 'info' : 'success');
   };
 
-  /** Run one import or download, which Cancel can stop. `work` gives what failed. */
-  const run = async (key: string, work: (downloadId: string) => Promise<SparkPullReport['failed']>) => {
+  /** Run one import or download, which Cancel can stop. `work` gives what failed and what is new. */
+  const run = async (key: string, work: (downloadId: string) => Promise<Pick<SparkPullReport, 'failed' | 'added'>>) => {
     const id = crypto.randomUUID();
     setPulling(key);
     setDownload({ id, isStopping: false });
     setFailed([]);
     setProgressMap({});
     try {
-      const failures = await work(id);
+      const { failed: failures, added } = await work(id);
       await fetchCandidates();
-      onSuccess?.({ hasFailures: failures.length > 0 });
+      onSuccess?.({ hasFailures: failures.length > 0, added });
     } catch (e) {
       if (e === CANCELLED) showToast('Download cancelled', 'info');
       else showToast(formatError(e), 'error');
@@ -151,14 +152,14 @@ export function ICloudPullModal({
         downloadId,
       });
       report(result, `Copied saves for ${candidate.title}`);
-      return result.failed;
+      return result;
     });
 
   const handleDownloadExistingBuild = (candidate: ICloudSparkGameCandidate) =>
     run(candidate.folder_name, async (downloadId) => {
       await safeInvoke<Game>('download_game_build', { gameId: candidate.local_game_id, downloadId });
       showToast(`${candidate.title} is ready to open`, 'success');
-      return [];
+      return { failed: [], added: [] };
     });
 
   const handlePullAll = (downloadBuilds: boolean) =>
@@ -169,7 +170,7 @@ export function ICloudPullModal({
         downloadId,
       });
       report(result, pulledMessage(result));
-      return result.failed;
+      return result;
     });
 
   const unimportedCount = candidates.filter((c) => !c.already_in_library).length;
