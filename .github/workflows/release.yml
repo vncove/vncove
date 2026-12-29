@@ -85,12 +85,30 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Add SHA256SUMS.txt to the draft release
+      - name: Tidy the downloads and add SHA256SUMS.txt
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
+          # The .dmg files are the Mac downloads. Nothing uses these archives of the same app.
+          for file in $(gh release view "$TAG" --json assets --jq '.assets[].name | select(endswith(".app.tar.gz"))'); do
+            gh release delete-asset "$TAG" "$file" --yes
+          done
           gh release download "$TAG" --dir assets
           (cd assets && sha256sum -- * > ../SHA256SUMS.txt)
           gh release upload "$TAG" SHA256SUMS.txt --clobber
+          # Name the system each file is for in the release's list of assets.
+          gh release view "$TAG" --json assets --jq '.assets[] | [.apiUrl, .name] | @tsv' |
+          while IFS=$'\t' read -r url file; do
+            case "$file" in
+              *-setup.exe) label='Windows 10 or 11 (.exe)' ;;
+              *_aarch64.dmg) label='Mac with Apple silicon, M1 or later (.dmg)' ;;
+              *_x64.dmg) label='Mac with Intel (.dmg)' ;;
+              *.deb) label='Linux: Ubuntu or Debian (.deb)' ;;
+              *.rpm) label='Linux: Fedora (.rpm)' ;;
+              SHA256SUMS.txt) label='Checksums (SHA256SUMS.txt)' ;;
+              *) continue ;;
+            esac
+            gh api --method PATCH "$url" -f label="$label" --silent
+          done
