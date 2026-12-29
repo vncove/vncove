@@ -212,3 +212,19 @@ test('install page links directly to the current release downloads', () => {
     expect(guide).toContain(`href="${base}/${file}"`);
   }
 });
+
+test('README links to all five installers of the version it names', () => {
+  const readme = readFileSync('README.md', 'utf8');
+  const version = readme.match(/VNCove (\d+\.\d+\.\d+) is a free public beta/)?.[1];
+  expect(version).toBeTruthy();
+  const links = [...readme.matchAll(/\((https:[^)]*\/releases\/download\/[^)]*)\)/g)].map((match) => match[1]);
+  const base = `${REPO}/releases/download/v${version}`;
+  expect(links.sort()).toEqual([
+    `${base}/VNCove-${version}-1.x86_64.rpm`,
+    `${base}/VNCove_${version}_aarch64.dmg`,
+    `${base}/VNCove_${version}_amd64.deb`,
+    `${base}/VNCove_${version}_x64-setup.exe`,
+    `${base}/VNCove_${version}_x64.dmg`,
+  ].sort());
+  expect(readme).toContain(`${REPO}/releases/tag/v${version}`);
+});
