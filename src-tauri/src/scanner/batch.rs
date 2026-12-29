@@ -97,19 +97,34 @@ fn is_skip_dir_name(name: &str) -> bool {
     )
 }
 
+/// Whether a folder that no engine recognizes is a game by the program in it. A program with a name
+/// like `install.exe` or `Crash Course.exe` can be either, so it counts unless a game is further in.
 pub(super) fn has_launchable_file(dir: &Path) -> bool {
-    for item in GameFiles::title(dir).items(dir).iter().filter(|item| item.is_file()) {
-        let p = item.path();
-        let ext = p
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("")
-            .to_ascii_lowercase();
-        if matches!(ext.as_str(), "exe" | "sh" | "x86_64" | "arm64" | "appimage") && !is_helper_program(&p) {
-            return true;
-        }
-    }
-    false
+    let is_clear = |program: &PathBuf| {
+        let name = program.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+        !["install", "unins", "crash", "redist"].iter().any(|part| name.contains(part))
+    };
+    let programs = programs_in(dir);
+    programs.iter().any(is_clear) || (!programs.is_empty() && !child_dirs(dir).iter().any(|child| holds_program(child)))
+}
+
+fn programs_in(dir: &Path) -> Vec<PathBuf> {
+    let mut programs: Vec<PathBuf> = GameFiles::title(dir).items(dir).iter().filter(|item| item.is_file()).map(|item| item.path()).collect();
+    programs.retain(|path| {
+        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+        matches!(ext.as_str(), "exe" | "sh" | "x86_64" | "arm64" | "appimage") && !is_helper_program(path)
+    });
+    programs
+}
+
+fn child_dirs(dir: &Path) -> Vec<PathBuf> {
+    let items = GameFiles::title(dir).items(dir);
+    items.iter().filter(|item| item.is_dir() && !is_junk_name(&item.name())).map(|item| item.path()).collect()
+}
+
+/// Whether there is a program in this folder, or in the one that it only wraps.
+fn holds_program(dir: &Path) -> bool {
+    !programs_in(dir).is_empty() || matches!(child_dirs(dir).as_slice(), [only] if holds_program(only))
 }
 
 /// Check whether any immediate child directory is itself a recognized game or app bundle.

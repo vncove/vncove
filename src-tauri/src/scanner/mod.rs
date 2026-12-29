@@ -1056,6 +1056,8 @@ mod tests {
             let game = tmp.path().join(name);
             fs::create_dir_all(game.join("assets")).unwrap();
             fs::write(game.join(program), "x").unwrap();
+            // A tool the game comes with.
+            fs::write(game.join("assets/viewer.exe"), "x").unwrap();
             assert_eq!(resolve_game_root(&game), game);
             // A folder that only wraps the game is still left out.
             let wrapper = tmp.path().join(format!("{name} wrapper"));
@@ -1065,8 +1067,9 @@ mod tests {
             assert_eq!(resolve_game_root(&wrapper), wrapper.join(name));
         }
         // Whether the system can start it here doesn't matter.
-        for program in ["Some Game.arm64", "Some Game.x86_64", "Crash Course.exe", "Reinstalled.exe"] {
-            let game = tmp.path().join(program);
+        for program in ["Some Game.arm64", "Some Game.x86_64", "Crash Course.exe", "Reinstalled.exe", "The Last Install.exe", "The Installer.exe"] {
+            // The folder doesn’t have to share the name.
+            let game = tmp.path().join(format!("release {program}"));
             fs::create_dir_all(game.join("assets")).unwrap();
             fs::write(game.join(program), "x").unwrap();
             assert_eq!(resolve_game_root(&game), game);
@@ -1075,7 +1078,8 @@ mod tests {
 
     #[test]
     fn an_installer_beside_a_game_is_not_the_game() {
-        for helper in ["install.exe", "Font Installer.exe", "install.sh", "Install_Fonts.exe", "setup.exe", "._Real Game.exe"] {
+        for helper in ["install.exe", "Font Installer.exe", "install.sh", "Install_Fonts.exe", "setup.exe", "._Real Game.exe",
+            "uninstallzebra.exe", "vcredistx86.exe", "unins000.exe", "crashrpt.exe", "oalinst_redist.exe"] {
             let tmp = tempfile::tempdir().unwrap();
             let (pack, game) = (tmp.path().join("Pack"), tmp.path().join("Pack/Real Game"));
             for dir in ["assets", "lib"] {
@@ -1085,6 +1089,12 @@ mod tests {
             fs::write(pack.join(helper), "x").unwrap();
             assert_eq!(resolve_game_root(&pack), game, "{helper}");
             assert_eq!(crate::cores::host::find_windows_exe(&game), Some(game.join("Real Game.exe")));
+            // Also if another folder is around the game.
+            let wrapped = tempfile::tempdir().unwrap();
+            fs::create_dir_all(wrapped.path().join("outer/inner/Real Game")).unwrap();
+            fs::write(wrapped.path().join("outer/inner/Real Game/Real Game.exe"), "x").unwrap();
+            fs::write(wrapped.path().join(helper), "x").unwrap();
+            assert_eq!(resolve_game_root(wrapped.path()), wrapped.path().join("outer/inner/Real Game"), "{helper}");
             // Batch import offers the same folder.
             let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
             let found = batch::discover_batch_sources(&[tmp.path().to_path_buf()], &[], "scan", &cancel, |_| {}, |_| {});
