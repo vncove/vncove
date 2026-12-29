@@ -39,6 +39,13 @@ describe('TranslateWorkflow', () => {
     expect(screen.getByText(/only for games that come with separate \.rpy script files/)).toBeInTheDocument();
   });
 
+  it('names one place to download the languages', async () => {
+    open();
+    expect(await screen.findByText(/only for games that come with separate \.rpy script files/)).toHaveTextContent(
+      'download both languages in System Settings → General → Language & Region → Translation Languages',
+    );
+  });
+
   it('explains a scan that finds nothing, and names the way that still works', async () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Start translating' }));

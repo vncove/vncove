@@ -223,7 +223,7 @@ struct TranslateHostView: View {
                     translations: [],
                     source: vm.request.source,
                     target: vm.request.target,
-                    error: "Apple language pack for \(vm.request.source) → \(vm.request.target) is not installed. Open the Translate app or System Settings → General → Language & Region and download offline languages, then try again."
+                    error: "Apple language pack for \(vm.request.source) → \(vm.request.target) is not installed. Download both languages in System Settings → General → Language & Region → Translation Languages, then try again."
                 ),
                 code: 5
             )
@@ -252,7 +252,7 @@ struct TranslateHostView: View {
                     translations: [],
                     source: vm.request.source,
                     target: vm.request.target,
-                    error: "Apple Translate session never started. Install offline language packs in the Translate app, then re-run."
+                    error: "Apple Translate session never started. Download both languages in System Settings → General → Language & Region → Translation Languages, then re-run."
                 ),
                 code: 7
             )

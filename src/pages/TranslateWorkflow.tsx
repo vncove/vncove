@@ -338,10 +338,10 @@ export function TranslateWorkflow() {
       setStep('review');
     } catch (e) {
       if (activeJob.current !== jobId) return;
-      const msg = showDialogue ? formatError(e) : 'Apple Translate could not finish. Check that both languages are downloaded, or import a translation file.';
+      const msg = showDialogue ? formatError(e) : 'Apple Translate could not finish. Check that both languages are downloaded in System Settings → General → Language & Region → Translation Languages, or import a translation file.';
       setError(msg);
       pushLog(msg, 'err');
-      pushLog('Download both languages and try again, or import a translation file instead.', 'warn');
+      pushLog('Download both languages in System Settings → General → Language & Region → Translation Languages and try again, or import a translation file instead.', 'warn');
       setStep('setup');
       showToast(msg, 'error');
     } finally {
@@ -512,7 +512,7 @@ export function TranslateWorkflow() {
               <h2>Choose languages</h2>
               <p className="tlw-panel-lede">
                 This works only for games that come with separate .rpy script files, and many released
-                games don’t. If your Mac asks for a language, download it in System Settings first.
+                games don’t. If your Mac asks for a language, download both languages in System Settings → General → Language & Region → Translation Languages first.
               </p>
 
               <div className="tlw-lang-grid">
