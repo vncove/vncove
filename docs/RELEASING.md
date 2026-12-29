@@ -33,6 +33,10 @@ Use the library, a title's tabs and Save Manager with only the keyboard, and wit
 - Measure memory while VNCove is idle. About 245 MB is accepted for the public beta.
 - Compare the [privacy statements](../PRIVACY.md) with what a clean install does, and check that the private address in [SECURITY.md](../SECURITY.md) reaches someone.
 
+## Download links
+
+The table in the [README](../README.md#download) names one version. Change it to the new version, in the text and every link, right after the release is published. Before that, the new links don't work yet. Then try each link on GitHub.
+
 ## License notices
 
 Do this before every public build. Build from the locked dependencies: `npm ci`, and `Cargo.lock` unchanged. `npm run build` writes the frontend's notices to `dist/THIRD-PARTY-NOTICES.txt`, and Tauri's build hook adds the Rust crates for the target. To do the same by hand, run `node scripts/generate-notices.mjs --desktop` after a build, with `TAURI_ENV_TARGET_TRIPLE` set for a cross-build.
