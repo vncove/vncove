@@ -25,10 +25,11 @@ Fixes for 0.9.1.
 - Linking to VNDB no longer waits for a slow cover. It appears when it arrives.
 - Linking to VNDB fills in a title’s itch.io and Patreon pages if you haven’t entered any.
 - **Main menu** stays on one line on library cards.
-- A game whose engine VNCove doesn’t recognize is imported whole, not just the one folder beside its program.
+- A game whose engine VNCove doesn’t recognize is imported whole, not just the one folder beside its program. An installer beside a game’s folder isn’t taken for the game.
 - Batch import offers an RPG Maker MV game itself, not the `www` folder inside.
-- VNCove says that a ZIP has a password as soon as you choose it.
+- VNCove says that a ZIP has a password as soon as you choose it, and batch import marks it in the list.
 - RPG Maker games from before MV get the title in their `Game.ini` or `RPG_RT.ini` instead of their folder’s name.
+- Files that give a title are read only up to a size limit.
 
 ### Setup and opening games
 

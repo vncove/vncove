@@ -281,6 +281,12 @@ impl GameFiles {
         Ok(text)
     }
 
+    /// A file that is small in any real game, or nothing if this one isn't. For titles and the like,
+    /// which aren't worth filling the memory for.
+    pub fn read_small(&self, path: &Path) -> Option<Vec<u8>> {
+        crate::scanner::read_capped(self.open(path).ok()?, 4 * 1024 * 1024)
+    }
+
     /// What a folder holds, without its links. These are only names: whatever is done with one is
     /// checked again.
     pub fn list(&self, dir: &Path) -> io::Result<Vec<Item>> {

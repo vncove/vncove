@@ -1021,13 +1021,68 @@ pub fn find_windows_exe(game_path: &Path) -> Option<PathBuf> {
 }
 
 pub fn find_first_exe(game_path: &Path) -> Option<PathBuf> {
-    const HELPERS: &[&str] = &["uninstall", "setup", "crashhandler", "crashpad", "vc_redist", "vcredist"];
-    let mut items = GameFiles::title(game_path).items(game_path).into_iter();
-    items.find_map(|item| {
-        let name = item.name().to_ascii_lowercase();
-        let wanted = name.ends_with(".exe") && !HELPERS.iter().any(|helper| name.contains(helper));
-        Some(item.path()).filter(|path| wanted && !is_mac_leftover(path))
-    })
+    let mut programs: Vec<PathBuf> = GameFiles::title(game_path).items(game_path).iter().map(|item| item.path()).collect();
+    programs.retain(|path| path.extension().is_some_and(|kind| kind.eq_ignore_ascii_case("exe")) && !is_mac_leftover(path));
+    let game = programs.iter().find(|path| !is_helper_program(path));
+    // With nothing else to open, "Install" may be part of the title after all.
+    game.or_else(|| programs.iter().find(|path| helper_kind(path) == Some(Helper::Installer { has_other_words: true }))).cloned()
+}
+
+#[derive(PartialEq)]
+enum Helper {
+    /// Told only by "install" or "installer", which a title may also have.
+    Installer { has_other_words: bool },
+    Other,
+}
+
+/// Whether a program beside a game installs, removes or watches it, or is one that macOS left there.
+/// Import and opening a game both go by this, so they agree on where the game is.
+pub(crate) fn is_helper_program(path: &Path) -> bool {
+    match helper_kind(path) {
+        None => is_mac_leftover(path),
+        // A game often lies in a folder of its own name.
+        Some(Helper::Installer { has_other_words: true }) => {
+            let key = |name: Option<&std::ffi::OsStr>| crate::scanner::title_extract::normalize_key(&name.unwrap_or_default().to_string_lossy());
+            !key(path.parent().and_then(Path::file_name)).starts_with(&key(path.file_stem()))
+        }
+        Some(_) => true,
+    }
+}
+
+/// Goes by whole words where a title could hold the same letters, such as "Crash Course".
+fn helper_kind(path: &Path) -> Option<Helper> {
+    let stem = path.file_stem()?.to_string_lossy();
+    let words = name_words(&stem);
+    let lower = stem.to_lowercase();
+    let joined = lower.replace(['_', '-', '.'], "");
+    let is_helper = lower.contains("setup")
+        || ["crashhandler", "crashpad", "crashreport", "crashsender", "crash handler", "crash reporter"].iter().any(|name| joined.contains(name))
+        || words.iter().any(|word| {
+            ["unins", "uninst"].contains(&word.as_str())
+                || ["uninstall", "uninstaller", "redist", "redistributable"].iter().any(|end| word.ends_with(end))
+        });
+    if is_helper {
+        return Some(Helper::Other);
+    }
+    let installs = |word: &String| word == "install" || word.ends_with("installer");
+    words.iter().any(installs).then(|| Helper::Installer { has_other_words: words.len() > 1 || words[0].len() > "installer".len() })
+}
+
+/// The words of a file name in lower case: `PaperBoat_x64` is paper, boat, x and 64.
+fn name_words(name: &str) -> Vec<String> {
+    let mut words = vec![String::new()];
+    let mut last = ' ';
+    for c in name.chars() {
+        if !c.is_alphanumeric() || (last.is_lowercase() && c.is_uppercase()) || last.is_numeric() != c.is_numeric() {
+            words.push(String::new());
+        }
+        if c.is_alphanumeric() {
+            words.last_mut().unwrap().extend(c.to_lowercase());
+        }
+        last = c;
+    }
+    words.retain(|word| !word.is_empty());
+    words
 }
 
 /// Locate Wine / wine64 / CrossOver / Game Porting Toolkit style binaries.
@@ -1157,6 +1212,43 @@ fn find_linux_binary(game_path: &Path) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn programs_that_only_help_a_game_are_told_from_games() {
+        let is_helper = |name: &str| is_helper_program(&Path::new("Pack").join(name));
+        for helper in [
+            "install.exe", "INSTALL.EXE", "Installer.exe", "Font Installer.exe", "FontInstaller.exe", "fontinstaller.exe",
+            "install_fonts.sh", "Paper Boat Install.exe", "setup.exe", "PaperBoatSetup.exe", "setup_paper_boat_1.0.exe", "dxwebsetup.exe",
+            "unins000.exe", "uninst.exe", "Uninstall Paper Boat.exe", "PaperBoatUninstaller.exe",
+            "UnityCrashHandler64.exe", "crashpad_handler.exe", "CrashReportClient.exe", "crash_reporter.exe", "Crash Reporter.exe",
+            "vc_redist.x64.exe", "vcredist_x86.exe", "VC_redist.x64.exe", "._Paper Boat.exe",
+        ] {
+            assert!(is_helper(helper), "{helper}");
+        }
+        for game in [
+            "Paper Boat.exe", "Crash Course.exe", "Crash.exe", "Crash Pad.exe", "Installation Nine.exe", "Reinstalled.exe",
+            "Uninstalled.exe", "Uninspired.exe", "Redistribution Day.exe", "start.sh", "Some Game.arm64",
+        ] {
+            assert!(!is_helper(game), "{game}");
+        }
+        // The folder of a game has its name, which an installer doesn't share.
+        for (folder, program) in [("The Last Install", "The Last Install.exe"), ("TheInstaller-1.0-pc", "The Installer.exe")] {
+            assert!(!is_helper_program(&Path::new(folder).join(program)), "{program}");
+        }
+        assert!(is_helper_program(Path::new("install/install.exe")));
+    }
+
+    #[test]
+    fn an_installer_is_opened_only_if_there_is_nothing_else() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("Art Install.exe"), "x").unwrap();
+        fs::write(dir.path().join("install.exe"), "x").unwrap();
+        fs::write(dir.path().join("unins000.exe"), "x").unwrap();
+        // It may be the name of the game.
+        assert_eq!(find_windows_exe(dir.path()), Some(dir.path().join("Art Install.exe")));
+        fs::write(dir.path().join("Paper Boat.exe"), "x").unwrap();
+        assert_eq!(find_windows_exe(dir.path()), Some(dir.path().join("Paper Boat.exe")));
+    }
+
 
     #[test]
     #[cfg(target_os = "macos")]

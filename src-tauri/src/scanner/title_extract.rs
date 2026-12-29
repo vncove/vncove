@@ -194,7 +194,14 @@ fn push_unique(out: &mut Vec<(i32, String)>, prio: i32, title: String) {
     out.push((prio, cleaned));
 }
 
+/// Control characters, and the ones that turn the direction of the text after them.
+fn hides_or_turns_text(c: char) -> bool {
+    (c.is_control() && !c.is_whitespace())
+        || matches!(c, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
 pub(crate) fn clean_title_value(s: &str) -> String {
+    let s = s.replace(hides_or_turns_text, "");
     let s = s
         .trim()
         .trim_matches(|c| c == '"' || c == '\'' || c == '“' || c == '”')
@@ -252,7 +259,7 @@ fn plist_string_value(xml: &str, key: &str) -> Option<String> {
 }
 
 fn title_from_readme(files: &GameFiles, path: &Path) -> Option<String> {
-    let text = files.read_to_string(path).ok()?;
+    let text = String::from_utf8(files.read_small(path)?).ok()?;
     let is_html = path
         .extension()
         .and_then(|e| e.to_str())
@@ -1104,6 +1111,20 @@ define config.version = "1.3"
         zip.write_all(b"[Game]\r\nTitle=Paper Boat\r\n").unwrap();
         zip.finish().unwrap();
         assert_eq!(discover_title_and_version_zip(&path).0, "Paper Boat");
+
+        // One deeper belongs to something the game only comes with.
+        let path = tmp.path().join("release_pack_2.zip");
+        let mut zip = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+        zip.start_file("Quiet Orchard/tools/Game.ini", zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(b"[Game]\r\nTitle=Paper Boat\r\n").unwrap();
+        zip.finish().unwrap();
+        assert_eq!(discover_title_and_version_zip(&path).0, "Quiet Orchard");
+    }
+
+    #[test]
+    fn a_title_has_no_characters_that_hide_or_turn_text() {
+        assert_eq!(clean_title_value("\u{202e}\"Paper\u{7} \t\u{2066}Boat\u{2069}\"\0"), "Paper Boat");
+        assert_eq!(clean_title_value("\u{200f}\u{61c}קיץ é 紙の舟"), "קיץ é 紙の舟");
     }
 
     #[test]

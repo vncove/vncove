@@ -874,7 +874,8 @@ export type BatchCandidateStatus =
   | 'already_installed'
   | 'update'
   | 'demo_upgrade'
-  | 'demo_companion';
+  | 'demo_companion'
+  | 'locked';
 
 export interface BatchScanCandidate {
   id: string;

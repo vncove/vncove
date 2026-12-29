@@ -509,14 +509,19 @@ export function LaunchOverlay() {
               <button
                 type="button"
                 className="btn-primary"
-                disabled={downloading !== null}
-                onClick={() => void downloadAndOpen(download.version)}
+                // Not `disabled`, which would drop the keyboard's place.
+                aria-disabled={downloading !== null}
+                onClick={() => {
+                  if (!downloading) void downloadAndOpen(download.version);
+                }}
               >
                 {downloading ? 'Downloading…' : `Download Ren’Py ${download.version} and open`}
               </button>
             )}
+            {/* Always here, or its text isn't announced. Each percent would be too much to hear. */}
+            <p className="sr-only" role="status">{downloading && `Downloading Ren’Py ${downloading}…`}</p>
             {downloading && (
-              <p className="launch-sdk-copy" role="status">
+              <p className="launch-sdk-copy">
                 {progress?.message ?? `Downloading Ren’Py ${downloading}…`}{progress?.pct != null && ` ${progress.pct}%`}
               </p>
             )}

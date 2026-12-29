@@ -4013,7 +4013,7 @@ async fn download_renpy_sdk(
     let app2 = app.clone();
     let version = version.trim().to_string();
     tauri::async_runtime::spawn_blocking(move || {
-        renpy_sdk::download_sdk(&app2, &ad, &version)
+        renpy_sdk::download_sdk(|progress| { let _ = app2.emit("sdk-download-progress", &progress); }, &ad, &version)
     })
     .await
     .map_err(|e| format!("Download task failed: {e}"))?

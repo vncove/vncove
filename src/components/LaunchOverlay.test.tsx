@@ -304,6 +304,7 @@ describe('LaunchOverlay Ren’Py SDK', () => {
   describe('with an SDK to download', () => {
     const getIt = () => screen.findByRole('button', { name: 'Download Ren’Py 7.8.3 and open' });
     let finish: { ok: () => void; fail: (why: string) => void };
+    let announced: Element[];
 
     beforeEach(async () => {
       installed = [];
@@ -312,10 +313,28 @@ describe('LaunchOverlay Ren’Py SDK', () => {
       invoke.mockImplementation((command, args) => command === 'download_renpy_sdk'
         ? new Promise((ok, fail) => { finish = { ok: () => ok(sdk('7.8.3') as any), fail }; })
         : answer(command, args));
-      await act(() => useLaunchStore.getState().openTitle(game));
-      fireEvent.click(await getIt());
+      await act(() => useLaunchStore.getState().openTitle(game, { slot: '1-1' }));
+      const button = await getIt();
+      announced = [...document.querySelectorAll('.launch-sdk-panel [role="status"]')];
+      expect(announced.map((line) => line.textContent)).toEqual(['']);
+      button.focus();
+      fireEvent.click(button);
       expect(invoke).toHaveBeenCalledWith('download_renpy_sdk', { version: '7.8.3' });
-      expect(screen.getByRole('button', { name: 'Downloading…' })).toBeDisabled();
+    });
+
+    it('keeps focus on the button and says that it is downloading', async () => {
+      const button = screen.getByRole('button', { name: 'Downloading…' });
+      expect(button).toHaveFocus();
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toBeEnabled();
+      fireEvent.click(button);
+      expect(invoke.mock.calls.filter(([command]) => command === 'download_renpy_sdk')).toHaveLength(1);
+      // Only a line that was there before its text is read out.
+      expect(announced[0].isConnected).toBe(true);
+      expect(announced[0]).toHaveTextContent('Downloading Ren’Py 7.8.3…');
+      await act(async () => finish.fail('Download failed: offline'));
+      expect(await getIt()).toHaveFocus();
+      expect(announced[0]).toBeEmptyDOMElement();
     });
 
     it('names it, and opens the game with it', async () => {
@@ -323,13 +342,29 @@ describe('LaunchOverlay Ren’Py SDK', () => {
       launch = () => new Promise(() => {});
       await act(async () => finish.ok());
       await waitFor(() => expect(launches()).toHaveLength(2));
-      expect(launches()[1]).toMatchObject({ runtime: '/sdks/7.8.3' });
+      expect(launches()[1]).toMatchObject({ loadSlot: '1-1', runtime: '/sdks/7.8.3' });
     });
 
     it('opens nothing once the reader has left', async () => {
       act(() => useLaunchStore.getState().dismiss());
       await act(async () => finish.ok());
       expect(launches()).toHaveLength(1);
+    });
+
+    it.each([
+      ['another game has failed', { ...game, id: 'other' }, false],
+      ['the game is opening again', game, true],
+    ])('opens nothing once %s', async (_, next, opens) => {
+      if (opens) launch = () => new Promise(() => {});
+      await act(async () => {
+        useLaunchStore.getState().dismiss();
+        const opening = useLaunchStore.getState().openTitle(next);
+        if (!opens) await opening;
+      });
+      expect(useLaunchStore.getState().phase).toBe(opens ? 'starting' : 'failed');
+      await act(async () => finish.ok());
+      expect(launches()).toHaveLength(2);
+      expect(useLaunchStore.getState().game?.id).toBe(next.id);
     });
 
     it('says why a download failed, and can try again', async () => {
