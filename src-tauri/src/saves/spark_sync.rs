@@ -83,6 +83,8 @@ pub struct PullReport {
     pub copied: usize,
     /// Games that were downloaded.
     pub downloaded: usize,
+    /// The IDs of the titles that are new in the library.
+    pub added: Vec<String>,
     pub failed: Vec<PullFailure>,
     /// The reader stopped it, and the titles after that weren't touched.
     pub cancelled: bool,
@@ -97,6 +99,13 @@ pub struct PullFailure {
 }
 
 impl PullReport {
+    /// `saved` is where the library keeps what was pulled for `linked`, or for no title yet.
+    pub fn note_added(&mut self, linked: Option<&str>, saved: &Game) {
+        if linked != Some(saved.id.as_str()) {
+            self.added.push(saved.id.clone());
+        }
+    }
+
     /// `download` is what [`Pulled`] says, or the reason why the saves weren't copied.
     pub fn add(&mut self, title: String, download: Result<Option<Result<(), String>>, String>) {
         let (saves_copied, reason) = match download {
@@ -2326,6 +2335,12 @@ mod tests {
         report.add("Paths Not Taken".into(), Err("No folder".into()));
 
         assert_eq!((report.copied, report.downloaded), (3, 1));
+        // A title that was removed meanwhile is new again.
+        report.note_added(Some(&linked.id), &linked);
+        for (id, was) in [("new", None), ("again", Some("removed"))] {
+            report.note_added(was, &Game { id: id.into(), ..linked.clone() });
+        }
+        assert_eq!(report.added, ["new", "again"]);
         let failed: Vec<_> = report.failed.iter().map(|f| (f.title.as_str(), f.saves_copied)).collect();
         assert_eq!(failed, [("The Lantern Keeper", true), ("Paths Not Taken", false)]);
         assert!(report.failed.iter().all(|f| !f.reason.is_empty()));

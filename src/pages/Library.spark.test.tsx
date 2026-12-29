@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Library } from './Library';
@@ -39,7 +39,7 @@ async function importFromSpark({ failed = [] as object[], matchVndb = true, relo
     }
     if (command === 'pull_all_icloud_spark_games') {
       library = [OLD, NEW, LINKED];
-      return { copied: 2, downloaded: 0, failed };
+      return { copied: 2, downloaded: 0, added: ['new', 'linked'], failed };
     }
     if (command === 'suggest_vndb_match') return { extracted_title: '', query_titles: [], candidates: [], auto_linked_id: null };
     return original(command, args).catch(() => null);
@@ -155,5 +155,99 @@ it('starts ticked again for the next import', async () => {
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   fireEvent.click(screen.getAllByRole('button', { name: /Spark/ })[0]);
   expect(await screen.findByRole('checkbox', { name: /on VNDB afterwards/ })).toBeChecked();
+  // Nothing of the import before waits for this window to close.
+  fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(lookedUp()).toEqual([]);
+});
+
+describe('two imports, one after the other', () => {
+  const [A, B, ELSEWHERE] = ['a', 'b', 'elsewhere'].map((id) => ({ ...OLD, id, title: `Paper Boat ${id}` }));
+  const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 20)); });
+  let library: Game[];
+  let failed: object[];
+  /** How the next load of the library goes. */
+  let reload: () => Promise<unknown>;
+  let lookedUp: () => unknown[];
+
+  beforeEach(async () => {
+    vi.spyOn(paths, 'isICloudSyncSupported').mockReturnValue(true);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    useUiPrefsStore.setState({ cloudSyncEnabled: true, cloudSyncPlatform: 'spark', cloudSyncPath: '' });
+    [library, failed, reload] = [[OLD], [], async () => {}];
+    const invoke = vi.spyOn(tauri, 'safeInvoke').mockImplementation((async (command: string) => {
+      if (command === 'get_all_games') return reload().then(() => library);
+      if (command === 'scan_icloud_spark_games') {
+        return [{ folder_name: 'PaperBoat', title: 'Paper Boat', engine: 'renpy', save_count: 1, latest_save_time: null,
+          itch_url: null, already_in_library: false, is_installed: false, local_game_id: null, has_screenshot: false }];
+      }
+      if (command === 'pull_all_icloud_spark_games') {
+        const next = library.includes(A) ? B : A;
+        library = [...library, next];
+        return { copied: 1, downloaded: 0, added: [next.id], failed };
+      }
+      if (command === 'suggest_vndb_match') return { extracted_title: '', query_titles: [], candidates: [], auto_linked_id: null };
+      return null;
+    }) as typeof tauri.safeInvoke);
+    lookedUp = () => invoke.mock.calls.filter(([command]) => command === 'suggest_vndb_match').map(([, args]) => args?.gameId);
+    render(<MemoryRouter><Library /></MemoryRouter>);
+    await settle();
+  });
+
+  const openSpark = async () => {
+    fireEvent.click(screen.getAllByRole('button', { name: /Spark/ })[0]);
+    return screen.findByRole('checkbox', { name: /on VNDB afterwards/ });
+  };
+  const copy = async () => {
+    fireEvent.click(await screen.findByText('Copy saves only (1)'));
+    await settle();
+  };
+  const close = () => fireEvent.click(document.querySelector('.icloud-pull-modal .cancel-btn')!);
+
+  it.each(['fails', 'is slow'])('keeps the choice of the first if its library load %s', async (how) => {
+    let load!: () => void;
+    fireEvent.click(await openSpark());
+    reload = () => (how === 'fails' ? Promise.reject('database is locked') : new Promise<void>((done) => { load = done; }));
+    await copy();
+    close();
+    reload = async () => {};
+    expect(await openSpark()).toBeChecked();
+    await copy();
+    expect(await screen.findByRole('dialog', { name: 'Match on VNDB' })).toBeVisible();
+    expect(useLibraryStore.getState().games.map((game) => game.id)).toEqual(['old', 'a', 'b']);
+    load?.();
+    await settle();
+    expect(lookedUp()).toEqual(['b']);
+  });
+
+  it('leaves out a title that was added another way meanwhile', async () => {
+    await openSpark();
+    let load!: () => void;
+    reload = () => new Promise<void>((done) => { load = done; });
+    await copy();
+    library = [...library, ELSEWHERE];
+    load();
+    expect(await screen.findByRole('dialog', { name: 'Match on VNDB' })).toBeVisible();
+    await settle();
+    expect(useLibraryStore.getState().games).toHaveLength(3);
+    expect(lookedUp()).toEqual(['a']);
+  });
+
+  it('adds titles that load late after those that waited, and goes on where it was', async () => {
+    await openSpark();
+    failed = [{ title: 'Silver Kite', saves_copied: false, reason: 'No room left.' }];
+    await copy();
+    let load!: () => void;
+    reload = () => new Promise<void>((done) => { load = done; });
+    await copy();
+    close();
+    await settle();
+    expect(lookedUp()).toEqual(['a']);
+    load();
+    await settle();
+    expect(screen.getByDisplayValue(A.title)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(await screen.findByDisplayValue(B.title)).toBeInTheDocument();
+    expect(lookedUp()).toEqual(['a', 'b']);
+  });
 });

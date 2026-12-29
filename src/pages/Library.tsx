@@ -791,11 +791,11 @@ export function Library() {
           if (sparkWindow.current.wantsMatch) setVndbMatchQueue(sparkMatches);
           closeSparkWindow();
         }}
-        onSuccess={async ({ hasFailures }) => {
+        onSuccess={async ({ hasFailures, added: ids }) => {
           const from = sparkWindow.current;
-          const before = new Set(useLibraryStore.getState().games.map((g) => g.id));
           await fetchGames();
-          const added = useLibraryStore.getState().games.filter((g) => !before.has(g.id) && !g.vndb_id);
+          // Never by what the library has more of now: that can be from an import that wasn't to be looked up.
+          const added = useLibraryStore.getState().games.filter((g) => ids.includes(g.id) && !g.vndb_id);
           if (from !== sparkWindow.current) {
             // Closed while the library loaded. What waited until then is already in the queue.
             if (from.wantsMatch && added.length > 0) setVndbMatchQueue((queue) => [...queue, ...added]);
