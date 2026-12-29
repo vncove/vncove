@@ -82,7 +82,8 @@ describe.skipIf(process.platform !== 'darwin')('the check of a built Mac app', (
     const pack = () => {
       rmSync(dmg, { recursive: true, force: true });
       mkdirSync(dmg);
-      execFileSync('hdiutil', ['create', '-quiet', '-fs', 'HFS+', '-srcfolder', join(bundle, 'macos'), join(dmg, 'Sample.dmg')]);
+      // `create` makes the same kind of image, but takes seconds.
+      execFileSync('hdiutil', ['makehybrid', '-quiet', '-hfs', '-o', join(dmg, 'Sample.dmg'), join(bundle, 'macos')]);
     };
     pack();
     sign(app);
