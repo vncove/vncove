@@ -12,6 +12,7 @@ use uuid::Uuid;
 use zip::ZipArchive;
 
 use crate::db::Game;
+use crate::downloads::{self, Cancel, Staging};
 use crate::game_files::GameFiles;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -54,7 +55,18 @@ pub struct ICloudDownloadProgress {
     pub title: String,
     pub percent: u32,
     pub message: String,
+    /// Whether it can still be stopped.
+    pub can_cancel: bool,
 }
+
+impl ICloudDownloadProgress {
+    pub fn new(folder_name: &str, title: String, percent: u32, message: &str) -> Self {
+        Self { folder_name: folder_name.into(), title, percent, message: message.into(), can_cancel: percent < UNPACKING }
+    }
+}
+
+/// VNCove's own note on a title that has only saves.
+pub const ONLY_SAVES_NOTE: &str = "iCloud saves connected. Download the game files to play on desktop.";
 
 /// A title as it was pulled from a Spark folder. Its saves are here even when the game couldn't be
 /// downloaded.
@@ -72,6 +84,8 @@ pub struct PullReport {
     /// Games that were downloaded.
     pub downloaded: usize,
     pub failed: Vec<PullFailure>,
+    /// The reader stopped it, and the titles after that weren't touched.
+    pub cancelled: bool,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -267,14 +281,20 @@ pub fn check_own_folder(game: &Game, library: &[Game]) -> Result<(), String> {
 }
 
 /// An unavailable selected folder must never silently fall back to iCloud.
+/// If the reader picked the folder around Spark's `Saves`, this is `Saves`. One that has saves right
+/// in it belongs to a single title instead.
 pub fn sync_root(custom_path: Option<String>) -> Result<Option<PathBuf>, String> {
     match custom_path {
         Some(p) => {
             let root = PathBuf::from(p);
-            if !root.is_absolute() || !GameFiles::default().and(&root).is_dir(&root) {
+            let files = GameFiles::default().and(&root);
+            if !root.is_absolute() || !files.is_dir(&root) {
                 return Err("Sync folder unavailable. Check the folder in Settings.".into());
             }
-            Ok(Some(root))
+            let is_save = |name: String| name.to_ascii_lowercase().ends_with(".save") || name == "persistent";
+            let holds_titles = |dir: &PathBuf| files.is_dir(dir) && save_folder(&files, dir.clone()) == *dir && !files.items(dir).iter().any(|item| is_save(item.name()));
+            let inner = [root.join("Saves"), root.join("Documents").join("Saves")].into_iter().find(holds_titles);
+            Ok(Some(inner.unwrap_or(root)))
         }
         None => Ok(detect_spark_icloud_dir()),
     }
@@ -814,13 +834,18 @@ pub async fn resolve_itch_direct_download(page_url: &str) -> Result<(String, Str
     Ok((dl_url.to_string(), filename))
 }
 
-/// Download a zip archive from a direct URL and unpack it into library_dir.
+/// From here on the progress is about unpacking, which can't be stopped.
+pub const UNPACKING: u32 = 88;
+
+/// Download a zip archive from a direct URL and unpack it into library_dir. The reader can stop the
+/// download, but not the unpacking.
 #[allow(clippy::disallowed_methods, reason = "downloads to a new folder of VNCove’s own")]
 pub async fn download_and_extract_game<F>(
     dl_url: &str,
     filename: &str,
     app_data: &Path,
     library_dir: &Path,
+    cancel: &Cancel,
     mut on_progress: F,
 ) -> Result<PathBuf, String>
 where
@@ -832,50 +857,28 @@ where
     }
     on_progress(5, "Connecting to download server…");
     let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(600))
+        .connect_timeout(std::time::Duration::from_secs(30))
         .redirect(crate::net::redirect_policy())
         .build()
         .map_err(|e| e.to_string())?;
 
-    let mut resp = client.get(dl_url)
-        .send()
-        .await
-        .map_err(|e| format!("Failed to initiate download stream: {e}"))?;
-
-    if !resp.status().is_success() {
-        return Err(format!("Download server returned HTTP {}", resp.status()));
-    }
-
-    let total_bytes = resp.content_length().unwrap_or(0);
-    let downloads_dir = app_data.join("downloads");
-    std::fs::create_dir_all(&downloads_dir).map_err(|e| e.to_string())?;
-
     // Removed with its contents when this function returns, including on failure.
-    let staging = tempfile::tempdir_in(&downloads_dir).map_err(|e| e.to_string())?;
+    let staging = Staging::new(app_data)?;
     let temp_zip = staging.path().join(download_file_name(filename));
-    let mut file = std::fs::File::create(&temp_zip).map_err(|e| e.to_string())?;
-
-    use std::io::Write;
-    let mut downloaded: u64 = 0;
-    while let Some(chunk) = resp.chunk().await.map_err(|e| format!("Error streaming download: {e}"))? {
-        file.write_all(&chunk).map_err(|e| e.to_string())?;
-        downloaded += chunk.len() as u64;
-        if total_bytes > 0 {
-            let pct = (downloaded as f64 / total_bytes as f64 * 80.0) as u32 + 5;
-            let mb_cur = downloaded as f64 / (1024.0 * 1024.0);
-            let mb_tot = total_bytes as f64 / (1024.0 * 1024.0);
-            on_progress(pct, &format!("Downloading: {:.1}MB / {:.1}MB", mb_cur, mb_tot));
-        } else {
-            let mb_cur = downloaded as f64 / (1024.0 * 1024.0);
-            on_progress(40, &format!("Downloading: {:.1}MB", mb_cur));
+    let file = std::fs::File::create(&temp_zip).map_err(|e| e.to_string())?;
+    let mb = |bytes: u64| bytes as f64 / (1024.0 * 1024.0);
+    downloads::fetch(&client, dl_url, file, cancel, |arrived, total| match total {
+        Some(total) => {
+            let percent = (arrived as f64 / total as f64 * 80.0).min(80.0) as u32 + 5;
+            on_progress(percent, &format!("Downloading: {:.1}MB / {:.1}MB", mb(arrived), mb(total)));
         }
-    }
-    file.flush().map_err(|e| e.to_string())?;
-    drop(file);
+        None => on_progress(40, &format!("Downloading: {:.1}MB", mb(arrived))),
+    })
+    .await?;
     #[cfg(any(target_os = "macos", windows))]
     crate::cores::host::mark_downloaded(&temp_zip);
 
-    on_progress(88, "Extracting game package…");
+    on_progress(UNPACKING, "Extracting game package…");
 
     let imported = crate::scanner::import_zip(&temp_zip, library_dir, |_| {})?;
     drop(staging);
@@ -889,14 +892,15 @@ where
 
 /// Pull an iCloud game into the local VNCove library. `linked` is the library title that the folder
 /// matches, and gives the title and itch.io address.
-/// If `download_build` is true and an itch URL exists, automatically downloads and extracts the build!
-/// Then copies all saves from iCloud into `<game_dir>/game/saves/`.
+/// With `build` and an itch.io address, it also downloads and unpacks the game, until `build` stops it.
+/// Then copies all saves from iCloud into `<game_dir>/game/saves/`. If the reader stops the download,
+/// nothing is copied either, and the error is `downloads::CANCELLED`.
 pub async fn pull_icloud_game_with_options<F>(
     root: &Path,
     folder_name: &str,
     library_dir: &Path,
     app_data: &Path,
-    download_build: bool,
+    build: Option<&Cancel>,
     linked: Option<&Game>,
     mut on_progress: F,
 ) -> Result<Pulled, String>
@@ -924,15 +928,16 @@ where
         Ok::<_, String>(stub)
     };
     let mut download = None;
-    let final_game_dir = if let Some(url) = itch_url.as_deref().filter(|_| download_build) {
+    let final_game_dir = if let Some((url, cancel)) = itch_url.as_deref().zip(build) {
         on_progress(2, "Resolving download packages…");
-        let fetched = match resolve_itch_direct_download(url).await {
+        let fetched = match cancel.unless(resolve_itch_direct_download(url)).await {
             Ok((dl_url, filename)) => {
-                download_and_extract_game(&dl_url, &filename, app_data, library_dir, &mut on_progress).await
+                download_and_extract_game(&dl_url, &filename, app_data, library_dir, cancel, &mut on_progress).await
             }
             Err(e) => Err(e),
         };
         match fetched {
+            Err(e) if e == downloads::CANCELLED => return Err(e),
             Ok(extracted) => {
                 download = Some(Ok(()));
                 extracted
@@ -977,7 +982,7 @@ where
     let notes = if installed {
         Some("Downloaded & installed with Spark iOS iCloud saves".into())
     } else {
-        Some("iCloud saves connected. Download the game files to play on desktop.".into())
+        Some(ONLY_SAVES_NOTE.into())
     };
 
     let initial_runtime = scan_highest_cloud_playtime(&files, &target_saves_dir)
@@ -1884,10 +1889,58 @@ mod tests {
         assert!(resolve_itch_direct_download("https://evil.example/?itch.io").await.is_err());
         let dir = tempfile::tempdir().unwrap();
         for url in ["http://example.com/game.zip", "https://127.0.0.1/game.zip"] {
-            let result = download_and_extract_game(url, "g.zip", dir.path(), dir.path(), |_, _| {}).await;
+            let result = download_and_extract_game(url, "g.zip", dir.path(), dir.path(), &Cancel::new(None), |_, _| {}).await;
             assert!(result.is_err(), "{url}");
         }
         assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
+    }
+
+    #[tokio::test]
+    async fn stopping_the_download_copies_and_adds_nothing() {
+        let temp = tempfile::tempdir().unwrap();
+        let (root, library) = (temp.path().join("Spark"), temp.path().join("library"));
+        std::fs::create_dir_all(root.join("PaperBoat")).unwrap();
+        std::fs::write(root.join("PaperBoat/1-1-LT1.save"), "save").unwrap();
+        let mut linked = library_game(&root, temp.path(), "Paper Boat").await;
+        linked.itch_url = Some("https://studio.itch.io/paper-boat".into());
+        downloads::cancel("stopped".into());
+        let cancel = Cancel::new(Some("stopped".into()));
+        let pulled = pull_icloud_game_with_options(&root, "PaperBoat", &library, temp.path(), Some(&cancel), Some(&linked), |_, _| {}).await;
+        assert_eq!(pulled.err().as_deref(), Some(downloads::CANCELLED));
+        assert!(library.join("Template").exists() && !library.join("Paper Boat").exists());
+    }
+
+    #[test]
+    fn only_a_download_can_be_stopped_and_not_the_unpacking() {
+        let can_cancel = |percent| ICloudDownloadProgress::new("PaperBoat", "Paper Boat".into(), percent, "").can_cancel;
+        assert!([2, 5, 40, 85].into_iter().all(can_cancel));
+        assert!(![UNPACKING, 90, 96, 97, 100].into_iter().any(can_cancel));
+    }
+
+    #[test]
+    fn the_folder_around_sparks_saves_leads_to_them() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = |name: &str, save: Option<&str>| {
+            let folder = temp.path().join(name);
+            std::fs::create_dir_all(&folder).unwrap();
+            if let Some(save) = save {
+                std::fs::create_dir_all(folder.join(save).parent().unwrap()).unwrap();
+                std::fs::write(folder.join(save), "save").unwrap();
+            }
+            folder
+        };
+        let found = |root: &Path| sync_root(Some(root.to_string_lossy().into_owned())).unwrap().unwrap();
+        let top = folder("Top", Some("Saves/PaperBoat/1-1-LT1.save"));
+        assert_eq!(found(&top), top.join("Saves"));
+        assert_eq!(found(&top.join("Saves")), top.join("Saves"));
+        let container = folder("Container", Some("Documents/Saves/PaperBoat/saves/1-1-LT1.save"));
+        assert_eq!(found(&container), container.join("Documents/Saves"));
+        // These are folders of titles, and one is called Saves.
+        for (name, save) in [("Plain", "PaperBoat/1-1-LT1.save"), ("One", "Saves/1-1-LT1.save"), ("Other", "Saves/saves/1-1-LT1.save")] {
+            let titles = folder(name, Some(save));
+            assert_eq!(found(&titles), titles, "{name}");
+        }
+        assert!(sync_root(Some(temp.path().join("Gone").to_string_lossy().into_owned())).is_err());
     }
 
     #[test]
@@ -1968,7 +2021,7 @@ mod tests {
             fs::create_dir_all(root.join(folder).join("saves")).unwrap();
             fs::write(root.join(folder).join("saves").join("1-1-LT1.save"), b"save").unwrap();
         }
-        let template = pull_icloud_game_with_options(&root, "PaperBoat", &temp.path().join("library"), &temp.path().join("app"), false, None, |_, _| {})
+        let template = pull_icloud_game_with_options(&root, "PaperBoat", &temp.path().join("library"), &temp.path().join("app"), None, None, |_, _| {})
             .await
             .unwrap()
             .game;
@@ -2001,7 +2054,7 @@ mod tests {
 
     async fn library_game(root: &Path, temp: &Path, title: &str) -> Game {
         fs::create_dir_all(root.join("Template")).unwrap();
-        let template = pull_icloud_game_with_options(root, "Template", &temp.join("library"), &temp.join("app"), false, None, |_, _| {})
+        let template = pull_icloud_game_with_options(root, "Template", &temp.join("library"), &temp.join("app"), None, None, |_, _| {})
             .await
             .unwrap()
             .game;
@@ -2066,7 +2119,7 @@ mod tests {
                         let (id, title, folder) = linked(std::slice::from_ref(other), remote);
                         assert_eq!(id, None, "{case}");
                         assert_ne!(title.to_lowercase(), other.title.to_lowercase(), "{case}");
-                        let pulled = pull_icloud_game_with_options(&root, &folder, &temp.path().join("library"), &temp.path().join("app"), false, None, |_, _| {})
+                        let pulled = pull_icloud_game_with_options(&root, &folder, &temp.path().join("library"), &temp.path().join("app"), None, None, |_, _| {})
                             .await
                             .unwrap()
             .game;
@@ -2102,7 +2155,7 @@ mod tests {
             // Each one pulls into its own title, which syncs with the folder it came from.
             let mut homes = std::collections::HashSet::new();
             for candidate in &candidates {
-                let pulled = pull_icloud_game_with_options(&root, &candidate.folder_name, &temp.path().join("library"), &temp.path().join("app"), false, None, |_, _| {})
+                let pulled = pull_icloud_game_with_options(&root, &candidate.folder_name, &temp.path().join("library"), &temp.path().join("app"), None, None, |_, _| {})
                     .await
                     .unwrap()
             .game;
@@ -2146,7 +2199,7 @@ mod tests {
         let library = temp.path().join("library");
         let app_data = temp.path().join("app");
 
-        let unlinked = pull_icloud_game_with_options(&root, "TheLanternKeeper", &library, &app_data, false, None, |_, _| {})
+        let unlinked = pull_icloud_game_with_options(&root, "TheLanternKeeper", &library, &app_data, None, None, |_, _| {})
             .await
             .unwrap()
             .game;
@@ -2165,7 +2218,7 @@ mod tests {
             ("TheLanternKeeper", "The Lantern Keeper", Some("https://example.com/lantern"), true),
         ]);
 
-        let again = pull_icloud_game_with_options(&root, "TheLanternKeeper", &library, &app_data, false, Some(&linked), |_, _| {})
+        let again = pull_icloud_game_with_options(&root, "TheLanternKeeper", &library, &app_data, None, Some(&linked), |_, _| {})
             .await
             .unwrap()
             .game;
@@ -2185,7 +2238,7 @@ mod tests {
 
         let mut report = PullReport::default();
         for (download, title) in [(true, "The Lantern Keeper"), (false, "Saves only")] {
-            let pulled = pull_icloud_game_with_options(&root, "TheLanternKeeper", &library, &app_data, download, Some(&linked), |_, _| {})
+            let pulled = pull_icloud_game_with_options(&root, "TheLanternKeeper", &library, &app_data, download.then(|| Cancel::new(None)).as_ref(), Some(&linked), |_, _| {})
                 .await
                 .unwrap();
             assert!(pulled.game.missing_build);
@@ -2212,7 +2265,7 @@ mod tests {
         std::io::Write::write_all(&mut save, b"picture").unwrap();
         save.finish().unwrap();
         let app_data = temp.path().join("app");
-        let game = pull_icloud_game_with_options(&root, "Paper Boat", &temp.path().join("library"), &app_data, false, None, |_, _| {})
+        let game = pull_icloud_game_with_options(&root, "Paper Boat", &temp.path().join("library"), &app_data, None, None, |_, _| {})
             .await
             .unwrap()
             .game;

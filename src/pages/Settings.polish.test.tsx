@@ -18,6 +18,7 @@ vi.mock('@tauri-apps/api/event', () => ({ listen: async () => () => {} }));
 
 import * as paths from '../utils/paths';
 import { Settings } from './Settings';
+import { SetupWizardModal } from '../components/SetupWizardModal';
 
 describe('Settings polish & accessibility', () => {
   beforeEach(() => {
@@ -53,6 +54,24 @@ describe('Settings polish & accessibility', () => {
       }
       return null;
     });
+  });
+
+  it('keeps the spoiler choice in the setup tour while Settings is open behind it', async () => {
+    useUiPrefsStore.setState({ isSetupWizardOpen: true });
+    render(<MemoryRouter><Settings /><SetupWizardModal /></MemoryRouter>);
+    const tour = within(screen.getByRole('dialog', { name: /VNCove|setup/i }));
+    fireEvent.click(tour.getByText('Continue'));
+    const [inTour, inSettings] = [tour.getAllByRole('radio'), screen.getAllByRole('radio', { hidden: true })];
+    const choices = [inTour, inSettings.filter((radio) => !inTour.includes(radio) && /Strict|Balanced|Light|Off/.test(radio.closest('label')?.textContent ?? ''))];
+    expect(choices.map((radios) => radios.length)).toEqual([4, 4]);
+    for (const { textContent } of inTour.map((radio) => radio.closest('label')!)) {
+      fireEvent.click(tour.getByText((_, node) => node?.tagName === 'LABEL' && node.textContent === textContent));
+      for (const radios of choices) {
+        const checked = radios.filter((radio) => (radio as HTMLInputElement).checked);
+        expect(checked.map((radio) => radio.closest('label')!.textContent)).toEqual([textContent]);
+      }
+    }
+    useUiPrefsStore.setState({ isSetupWizardOpen: false });
   });
 
   it('asks for the sync folder with its own folder window', async ({ onTestFinished }) => {

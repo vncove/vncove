@@ -83,6 +83,18 @@ pub fn mark_open(app_data: &Path, game_id: &str) -> Result<TitleLock, String> {
     lock_within(app_data, game_id, "open", CLOSING)?.ok_or_else(|| "Close the game first.".into())
 }
 
+/// Keep the folder for downloads as it is. Any number of downloads can at once.
+pub fn use_downloads(app_data: &Path) -> Result<TitleLock, String> {
+    let file = file(app_data, "downloads", "in-use")?;
+    file.lock_shared().map_err(failed)?;
+    Ok(TitleLock(file))
+}
+
+/// Have the folder for downloads to oneself, unless something is being downloaded.
+pub fn have_downloads_alone(app_data: &Path) -> Result<Option<TitleLock>, String> {
+    lock(file(app_data, "downloads", "in-use")?)
+}
+
 /// The folder of VNCove's data and the title's ID that a sandbox's folder belongs to.
 pub fn of_sandbox(root: &Path) -> Option<(PathBuf, &str)> {
     let sandboxes = root.parent().filter(|dir| dir.ends_with("sandboxes"))?;

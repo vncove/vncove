@@ -43,9 +43,6 @@
   flex-direction: column;
   gap: 10px;
   margin-bottom: 20px;
-  max-height: 420px;
-  overflow-y: auto;
-  padding-right: 2px;
 }
 
 .icloud-candidate-card {
@@ -169,6 +166,15 @@
   color: var(--ink);
 }
 
+.icloud-link-btn:disabled {
+  color: var(--ink-faint);
+  cursor: default;
+}
+
+.icloud-match-option {
+  margin-bottom: 16px;
+}
+
 /* Download Progress Bar */
 .icloud-progress-box {
   display: flex;
@@ -201,6 +207,12 @@
   align-items: center;
   font-size: 11px;
   color: var(--ink-soft);
+}
+
+.icloud-progress-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .icloud-progress-pct {

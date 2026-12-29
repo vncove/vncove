@@ -33,13 +33,16 @@ pub fn purge_app_data_for_game(
     game_id: &str,
     _cover_image: Option<&str>,
 ) -> Result<(), String> {
-    for path in [
-        game_backup_dir(app_data, game_id),
-        app_data.join("save_thumbs").join(game_id),
-        app_data.join("covers").join(format!("{game_id}.jpg")),
-        app_data.join("covers").join(format!("{game_id}.png")),
-    ] {
+    for path in [game_backup_dir(app_data, game_id), app_data.join("save_thumbs").join(game_id)] {
         remove_if_present(&path)?;
+    }
+    let covers = GameFiles::default().and(&app_data.join("covers"));
+    for cover in covers.list(&app_data.join("covers")).unwrap_or_default() {
+        let name = cover.name();
+        let rest = name.strip_prefix(game_id);
+        if cover.is_file() && rest.is_some_and(|rest| rest.starts_with(['.', '-'])) {
+            remove_if_present(&cover.path())?;
+        }
     }
     Ok(())
 }
@@ -286,6 +289,32 @@ pub fn carry_saves(
         }
     }
     Ok(count)
+}
+
+/// Make sure that `carry_saves` left nothing out: every file in the old save folders is in the new
+/// ones or a backup. Reads all of them again.
+pub fn check_carried(old_path: &Path, new_root: &Path, engine: &Engine, ad: &Path, game_id: &str) -> Result<(), String> {
+    let backups = game_backup_dir(ad, game_id);
+    let core = crate::cores::get(engine.clone());
+    let (old, new) = (in_build(core, old_path, ad, game_id), in_build(core, new_root, ad, game_id));
+    let files = old.files.clone().and_all(new.files.clone()).and(&backups);
+    let kept: Vec<_> = list_saves(&backups).into_iter().map(|backup| PathBuf::from(backup.path)).collect();
+    for src in &old.dirs {
+        let dst = counterpart(&old, &new, src).ok_or("Cannot determine the new release’s save folder.")?;
+        for save in old.files_in(src).map_err(|e| format!("{}: {e}", src.display()))? {
+            let from = src.join(&save);
+            let name = file_name(&from)?;
+            let copies = kept.iter().filter(|backup| backed_up_name(backup).is_ok_and(|backup| backup == name));
+            let mut found = false;
+            for copy in std::iter::once(&dst.join(&save)).chain(copies).filter(|copy| files.is_file(copy)) {
+                found = found || same_file_contents(&files, &from, copy)?;
+            }
+            if !found {
+                return Err(format!("“{}” didn’t arrive.", save.display()));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The path in the new build for a file of the old one. A Mac app often has the version in its name.

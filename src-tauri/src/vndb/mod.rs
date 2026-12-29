@@ -3,7 +3,6 @@
 use serde::{Serialize, Deserialize};
 use std::path::Path;
 use std::fs;
-use std::io::Write;
 use std::collections::BTreeSet;
 use std::time::Duration;
 
@@ -49,6 +48,10 @@ pub struct VndbDetail {
     pub dev_status_label: String,
     #[serde(default)]
     pub relations: Vec<VndbRelation>,
+    #[serde(default)]
+    pub itch_url: Option<String>,
+    #[serde(default)]
+    pub patreon_url: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -58,7 +61,7 @@ struct VndbResponse {
 
 const SEARCH_FIELDS: &str =
     "id, title, description, rating, votecount, image.url, developers.name, devstatus";
-const DETAIL_FIELDS: &str = "id, title, description, rating, votecount, image.url, tags.name, tags.spoiler, developers.name, devstatus, length, length_minutes, relations.relation, relations.id, relations.title";
+const DETAIL_FIELDS: &str = "id, title, description, rating, votecount, image.url, tags.name, tags.spoiler, developers.name, devstatus, length, length_minutes, relations.relation, relations.id, relations.title, extlinks.url";
 
 /// Per-request network bound so VNDB hangs cannot stick UI forever.
 const VNDB_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
@@ -289,12 +292,62 @@ async fn post_vn(body: serde_json::Value) -> Result<VndbResponse, String> {
     res.json().await.map_err(|e| e.to_string())
 }
 
-/// Unique publishers from release producers (publisher role).
-async fn fetch_publishers(vndb_id: &str) -> Result<Option<String>, String> {
+/// The page of a game on itch.io, such as `https://studio.itch.io/game`. Not a maker's page or a list.
+fn itch_page(url: &reqwest::Url) -> bool {
+    let maker = url.host_str().and_then(|host| host.strip_suffix(".itch.io"));
+    let mut path = url.path_segments().into_iter().flatten().filter(|part| !part.is_empty());
+    maker.is_some_and(|maker| !maker.contains('.') && maker != "www") && path.next().is_some() && path.next().is_none()
+}
+
+/// The page of a maker on Patreon, such as `https://www.patreon.com/maker`. Not a single post.
+fn patreon_page(url: &reqwest::Url) -> bool {
+    let mut path = url.path_segments().into_iter().flatten().filter(|part| !part.is_empty());
+    let maker = match path.next() {
+        Some("c" | "cw") => path.next(),
+        first => first,
+    };
+    matches!(url.host_str(), Some("patreon.com" | "www.patreon.com"))
+        && maker.is_some_and(|name| !matches!(name, "posts" | "login" | "home" | "search" | "join"))
+}
+
+/// The one address among these VNDB links that `is_page` accepts. With several different ones,
+/// such as a demo's and a sequel's, none is certain.
+fn only_link<'a>(entries: impl Iterator<Item = &'a serde_json::Value>, is_page: fn(&reqwest::Url) -> bool) -> Option<String> {
+    let links = entries.filter_map(|entry| entry.get("extlinks")?.as_array()).flatten();
+    let pages: BTreeSet<String> = links
+        .filter_map(|link| reqwest::Url::parse(link.get("url")?.as_str()?).ok())
+        .filter(|url| {
+            let is_plain = url.username().is_empty() && url.password().is_none() && url.port().is_none();
+            url.scheme() == "https" && is_plain && is_page(url)
+        })
+        .map(|url| url.as_str().trim_end_matches('/').to_string())
+        .collect();
+    let mut pages = pages.into_iter();
+    pages.next().filter(|_| pages.next().is_none())
+}
+
+/// Whether a release is this VN and nothing else. Patches and fan translations have pages of their own.
+fn is_the_game(release: &serde_json::Value) -> bool {
+    let is = |field: &str| release.get(field).and_then(|value| value.as_bool());
+    let vns = release.get("vns").and_then(|vns| vns.as_array()).map_or(0, Vec::len);
+    is("official") == Some(true) && is("patch") == Some(false) && vns == 1
+}
+
+/// A title's own page on itch.io and its maker's on Patreon. What VNDB lists for the VN itself comes
+/// before what it lists for its releases.
+fn store_links(vn: &serde_json::Value, releases: &[serde_json::Value]) -> (Option<String>, Option<String>) {
+    let find = |is_page: fn(&reqwest::Url) -> bool| {
+        only_link(std::iter::once(vn), is_page)
+            .or_else(|| only_link(releases.iter().filter(|release| is_the_game(release)), is_page))
+    };
+    (find(itch_page), find(patreon_page))
+}
+
+async fn fetch_releases(vndb_id: &str) -> Result<Vec<serde_json::Value>, String> {
     let body = serde_json::json!({
         "filters": ["vn", "=", ["id", "=", vndb_id]],
-        "fields": "producers.name, producers.publisher",
-        "results": 50
+        "fields": "producers.name, producers.publisher, official, patch, vns.id, extlinks.url",
+        "results": 100
     });
 
     let res = client()
@@ -305,15 +358,20 @@ async fn fetch_publishers(vndb_id: &str) -> Result<Option<String>, String> {
         .map_err(|_| UNREACHABLE.to_string())?;
 
     if !res.status().is_success() {
-        return Ok(None);
+        return Ok(Vec::new());
     }
 
     let json: VndbResponse = res.json().await.map_err(|e| e.to_string())?;
+    Ok(json.results)
+}
+
+/// Unique publishers from release producers (publisher role).
+fn publishers(releases: &[serde_json::Value]) -> Option<String> {
     let mut names: BTreeSet<String> = BTreeSet::new();
     // Prefer stable insertion order later via vec
     let mut ordered: Vec<String> = Vec::new();
 
-    for release in json.results {
+    for release in releases {
         if let Some(producers) = release.get("producers").and_then(|p| p.as_array()) {
             for p in producers {
                 let is_pub = p.get("publisher").and_then(|v| v.as_bool()).unwrap_or(false);
@@ -329,11 +387,7 @@ async fn fetch_publishers(vndb_id: &str) -> Result<Option<String>, String> {
         }
     }
 
-    if ordered.is_empty() {
-        Ok(None)
-    } else {
-        Ok(Some(ordered.join(", ")))
-    }
+    (!ordered.is_empty()).then(|| ordered.join(", "))
 }
 
 /// Extract a normalized VNDB ID (`v999999`) from inputs like `v999999`, `V999999`,
@@ -483,9 +537,10 @@ pub async fn get_vn(vndb_id: &str) -> Result<VndbDetail, String> {
         .filter(|s| !s.is_empty());
 
     let developer = parse_names(item, "developers");
-    let publishers = fetch_publishers(vndb_id).await?;
+    let releases = fetch_releases(vndb_id).await?;
+    let (itch_url, patreon_url) = store_links(item, &releases);
     // If no publisher list, fall back to developers (common for self-published)
-    let publishers = publishers.or_else(|| developer.clone());
+    let publishers = publishers(&releases).or_else(|| developer.clone());
 
     let length_label = Some(map_length(
         item.get("length").and_then(|l| l.as_i64()),
@@ -517,10 +572,17 @@ pub async fn get_vn(vndb_id: &str) -> Result<VndbDetail, String> {
         dev_status: dev_status.into(),
         dev_status_label: dev_status_label.into(),
         relations: parse_relations(item),
+        itch_url,
+        patreon_url,
     })
 }
 
-pub async fn download_cover(url: &str, app_data_dir: &Path, game_id: &str) -> Result<String, String> {
+pub struct Cover {
+    bytes: Vec<u8>,
+    extension: String,
+}
+
+pub async fn download_cover(url: &str) -> Result<Cover, String> {
     let image = crate::net::public_url(url)?;
     let res = client().get(image).send().await.map_err(|_| UNREACHABLE.to_string())?;
     if !res.status().is_success() {
@@ -530,25 +592,31 @@ pub async fn download_cover(url: &str, app_data_dir: &Path, game_id: &str) -> Re
     if bytes.len() < 32 {
         return Err("Cover download was empty.".into());
     }
-
-    let covers_dir = app_data_dir.join("covers");
-    if !covers_dir.exists() {
-        fs::create_dir_all(&covers_dir).map_err(|e| e.to_string())?;
-    }
-
     // Prefer extension from URL
-    let ext = url
+    let extension = url
         .rsplit('.')
         .next()
         .filter(|e| e.len() <= 4 && e.chars().all(|c| c.is_ascii_alphanumeric()))
-        .unwrap_or("jpg");
-    let filename = format!("{game_id}.{ext}");
-    let filepath = covers_dir.join(&filename);
+        .unwrap_or("jpg")
+        .to_string();
+    Ok(Cover { bytes, extension })
+}
 
-    let mut file = fs::File::create(&filepath).map_err(|e| e.to_string())?;
-    file.write_all(&bytes).map_err(|e| e.to_string())?;
+impl Cover {
+    #[cfg(test)]
+    pub fn of(bytes: &[u8]) -> Self {
+        Self { bytes: bytes.to_vec(), extension: "jpg".into() }
+    }
 
-    Ok(filepath.to_string_lossy().to_string())
+    /// Save it for this title and its VNDB entry, and say where. The window keeps showing the picture it
+    /// knows for an address, so the cover of another entry gets another one.
+    pub fn save(&self, app_data_dir: &Path, game_id: &str, vndb_id: &str) -> Result<String, String> {
+        let covers_dir = app_data_dir.join("covers");
+        fs::create_dir_all(&covers_dir).map_err(|e| e.to_string())?;
+        let filepath = covers_dir.join(format!("{game_id}-{vndb_id}.{}", self.extension));
+        fs::write(&filepath, &self.bytes).map_err(|e| e.to_string())?;
+        Ok(filepath.to_string_lossy().to_string())
+    }
 }
 
 // --- Fuzzy VNDB matching ---
@@ -906,6 +974,59 @@ mod match_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn links(urls: &[&str]) -> serde_json::Value {
+        urls.iter().map(|url| serde_json::json!({ "url": url })).collect::<Vec<_>>().into()
+    }
+
+    fn release(official: bool, patch: bool, vns: &[&str], urls: &[&str]) -> serde_json::Value {
+        let vns: Vec<_> = vns.iter().map(|id| serde_json::json!({ "id": id })).collect();
+        serde_json::json!({ "official": official, "patch": patch, "vns": vns, "extlinks": links(urls) })
+    }
+
+    #[test]
+    fn only_real_store_pages_are_taken_from_vndb() {
+        let found = |url: &str| store_links(&serde_json::json!({ "extlinks": links(&[url]) }), &[]);
+        assert_eq!(found("https://studio.itch.io/game/"), (Some("https://studio.itch.io/game".into()), None));
+        for page in ["https://www.patreon.com/maker", "https://patreon.com/c/maker"] {
+            assert_eq!(found(page), (None, Some(page.into())));
+        }
+        for url in [
+            "http://studio.itch.io/game",
+            "https://studio.itch.io/",
+            "https://itch.io/games/tag-visual-novel",
+            "https://studio.itch.io/game/devlog/1",
+            "https://studio.itch.io.evil.example/game",
+            "https://notitch.io/game",
+            "https://user@studio.itch.io/game",
+            "https://studio.itch.io:8443/game",
+            "http://www.patreon.com/maker",
+            "https://www.patreon.com/",
+            "https://www.patreon.com/posts/1234",
+            "https://patreon.com.evil.example/maker",
+            "https://evil.example/?https://studio.itch.io/game",
+            "javascript:alert(1)",
+            "not an address",
+        ] {
+            assert_eq!(found(url), (None, None), "{url}");
+        }
+    }
+
+    #[test]
+    fn releases_give_a_page_only_if_they_agree_on_it() {
+        const OWN: &str = "https://studio.itch.io/game";
+        let itch = |releases: &[serde_json::Value]| store_links(&serde_json::json!({}), releases).0;
+        let own = || release(true, false, &["v1"], &["https://maker.example/", OWN]);
+        assert_eq!(itch(&[own(), release(true, false, &["v1"], &["https://studio.itch.io/game/"])]).as_deref(), Some(OWN));
+        assert_eq!(itch(&[own(), release(true, false, &["v1"], &["https://studio.itch.io/demo"])]), None);
+        // A patch, a fan translation and a collection say nothing about this game's page.
+        const OTHER: &[&str] = &["https://creator.itch.io/thing"];
+        let others = [release(true, true, &["v1"], OTHER), release(false, false, &["v1"], OTHER), release(true, false, &["v1", "v2"], OTHER)];
+        assert_eq!(itch(&others), None);
+        assert_eq!(itch(&[&others[..], &[own()]].concat()).as_deref(), Some(OWN));
+        // What the VN itself says comes first.
+        assert_eq!(store_links(&serde_json::json!({ "extlinks": links(OTHER) }), &[own()]).0.as_deref(), Some(OTHER[0]));
+    }
 
     #[test]
     fn a_status_vndb_leaves_out_is_not_set() {

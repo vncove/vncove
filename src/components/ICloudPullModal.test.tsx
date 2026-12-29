@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { listen } from '@tauri-apps/api/event';
 import { ICloudPullModal } from './ICloudPullModal';
 import * as tauriHook from '../hooks/useTauri';
 import * as paths from '../utils/paths';
@@ -146,5 +147,73 @@ describe('ICloudPullModal', () => {
     await waitFor(() =>
       expect(showToast).toHaveBeenCalledWith('Downloaded 2 games and copied saves for 3 titles', 'success'));
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  describe('stopping a download', () => {
+    /** The window during a download that answers when told to. `cancels` has the ids that were stopped. */
+    async function downloading(button: string, command: string) {
+      let answer!: { resolve: (result: unknown) => void; reject: (reason: unknown) => void };
+      const cancels: string[] = [];
+      let id = '';
+      vi.spyOn(tauriHook, 'safeInvoke').mockImplementation((async (called: string, args?: Record<string, any>): Promise<unknown> => {
+        if (called === 'scan_icloud_spark_games') return mockCandidates;
+        if (called === 'cancel_game_download') cancels.push(args?.downloadId);
+        if (called !== command) return null;
+        id = args?.downloadId;
+        return new Promise<unknown>((resolve, reject) => { answer = { resolve, reject }; });
+      }) as typeof tauriHook.safeInvoke);
+      const onSuccess = vi.fn();
+      render(<ICloudPullModal isOpen onClose={() => {}} onSuccess={onSuccess} />);
+      await waitFor(() => expect(listen).toHaveBeenCalled());
+      fireEvent.click((await screen.findAllByText(button))[0]);
+      const progress = (folder_name: string, percent: number, can_cancel: boolean) => act(() => {
+        for (const [, handler] of vi.mocked(listen).mock.calls) {
+          handler({ payload: { folder_name, title: folder_name, percent, message: 'Working…', can_cancel } } as any);
+        }
+      });
+      return { answer: () => answer, cancels, id: () => id, onSuccess, progress };
+    }
+
+    it('stops only that download, once, and does not call it an error', async () => {
+      const { answer, cancels, id, onSuccess, progress } = await downloading('Download game', 'download_game_build');
+      progress('game-1', 40, true);
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Stopping…' }));
+      expect(id()).not.toBe('');
+      expect(cancels).toEqual([id()]);
+      await act(async () => answer().reject('DOWNLOAD_CANCELLED'));
+      expect(vi.mocked(showToast).mock.calls).toEqual([['Download cancelled', 'info']]);
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(onSuccess).not.toHaveBeenCalled();
+      expect(screen.getAllByText('Download game')[0]).toBeEnabled();
+    });
+
+    it('is not offered while the game is unpacked', async () => {
+      const { progress } = await downloading('Download game', 'download_game_build');
+      progress('game-1', 90, false);
+      expect(screen.getByText('90%')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    });
+
+    it('stops all of them with one button, and says what was done', async () => {
+      const { answer, cancels, id, progress } = await downloading('Download all (2)', 'pull_all_icloud_spark_games');
+      progress('PathsNotTaken', 90, false);
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(cancels).toEqual([id()]);
+      await act(async () => answer().resolve({ copied: 1, downloaded: 1, failed: [], cancelled: true }));
+      expect(vi.mocked(showToast).mock.calls).toEqual([['Stopped. Downloaded 1 game and copied saves for 1 title', 'info']]);
+    });
+  });
+
+  it.each([true, false])('says whether new titles may be looked up on VNDB (%s)', async (wanted) => {
+    const onSuccess = vi.fn();
+    vi.spyOn(tauriHook, 'safeInvoke').mockImplementation(async (command: string) =>
+      (command === 'scan_icloud_spark_games' ? mockCandidates : { copied: 1, downloaded: 0, failed: [] }) as any);
+    render(<ICloudPullModal isOpen onClose={() => {}} onSuccess={onSuccess} />);
+    const box = await screen.findByRole('checkbox', { name: /on VNDB afterwards/ });
+    expect(box).toBeChecked();
+    if (!wanted) fireEvent.click(box);
+    fireEvent.click(screen.getByText('Copy saves only'));
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith({ matchVndb: wanted, hasFailures: false }));
   });
 });

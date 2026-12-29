@@ -1012,6 +1012,18 @@ export function GameDetail() {
 
   // VNDB matching now runs inside VndbMatchModal when requested by the user.
 
+  // A slow cover arrives after the title was linked.
+  useEffect(
+    () =>
+      useLibraryStore.subscribe(({ games }, { games: before }) => {
+        const cover = games.find((g) => g.id === id)?.cover_image;
+        if (cover && cover !== before.find((g) => g.id === id)?.cover_image) {
+          setGame((prev) => (prev && prev.id === id ? { ...prev, cover_image: cover } : prev));
+        }
+      }),
+    [id]
+  );
+
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     if (isTauri() && game?.id) {

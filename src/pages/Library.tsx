@@ -86,6 +86,8 @@ export function Library() {
   const [showAllReading, setShowAllReading] = useState(false);
   const [checkingAll, setCheckingAll] = useState(false);
   const [isICloudModalOpen, setIsICloudModalOpen] = useState(false);
+  /** Titles from Spark to look up on VNDB, once the reader has closed the list of what failed. */
+  const [sparkMatches, setSparkMatches] = useState<Game[]>([]);
 
   const updateIds = useMemo(() => new Set(pendingUpdateIds), [pendingUpdateIds]);
 
@@ -768,9 +770,24 @@ export function Library() {
       />
       <ICloudPullModal
         isOpen={isICloudModalOpen && cloud.enabled && cloud.isSpark}
-        onClose={() => setIsICloudModalOpen(false)}
-        onSuccess={() => {
-          void fetchGames();
+        onClose={() => {
+          setIsICloudModalOpen(false);
+          setVndbMatchQueue(sparkMatches);
+          setSparkMatches([]);
+        }}
+        onSuccess={async ({ matchVndb, hasFailures }) => {
+          const before = new Set(useLibraryStore.getState().games.map((g) => g.id));
+          await fetchGames();
+          if (!matchVndb) return;
+          const added = useLibraryStore.getState().games.filter((g) => !before.has(g.id) && !g.vndb_id);
+          const matches = [...sparkMatches, ...added];
+          if (hasFailures || matches.length === 0) {
+            setSparkMatches(matches);
+            return;
+          }
+          setSparkMatches([]);
+          setIsICloudModalOpen(false);
+          setVndbMatchQueue(matches);
         }}
       />
       {checkOpen && (

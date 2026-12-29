@@ -8,7 +8,7 @@ import { LaunchApproval, RenpySdk, SuitedRuntime } from '../types';
 import { isPlatformMac } from '../utils/paths';
 import { capsForEngine } from '../utils/engine';
 import { FOCUSABLE } from '../utils/dialogFocus';
-import { IconClock, IconCheck } from './Icons';
+import { IconClock, IconCheck, IconPlay } from './Icons';
 import './LaunchOverlay.css';
 
 const TIPS = [
@@ -536,7 +536,8 @@ export function LaunchOverlay() {
             </button>
           )}
           {phase === 'approval' ? (
-            <button type="button" className="btn-outline" onClick={() => void approveAndOpen()}>
+            <button type="button" className="launch-approve" onClick={() => void approveAndOpen()}>
+              <IconPlay size={14} />
               Open game
             </button>
           ) : phase === 'saves' ? (

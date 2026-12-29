@@ -759,6 +759,8 @@ export interface CommitImportRequest {
   itch_url?: string | null;
   patreon_url?: string | null;
   options: GameFeatureOptions;
+  /** The reader saw the titles it could be and said that it is none of them. */
+  is_another_game?: boolean;
 }
 
 export interface UpdateInstallRequest {
@@ -837,6 +839,8 @@ export interface ICloudDownloadProgress {
   title: string;
   percent: number;
   message: string;
+  /** Only a download can be stopped, and not the unpacking after it. */
+  can_cancel: boolean;
 }
 
 /** What copying from Spark did. */
@@ -846,6 +850,8 @@ export interface SparkPullReport {
   /** Games that were downloaded. */
   downloaded: number;
   failed: { title: string; saves_copied: boolean; reason: string }[];
+  /** The reader stopped it before the end. */
+  cancelled?: boolean;
 }
 
 /** Result of `estimate_game_script_length` (story text counted from the game's scripts). */
