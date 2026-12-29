@@ -82,8 +82,8 @@ describe.skipIf(process.platform !== 'darwin')('the check of a built Mac app', (
     const pack = () => {
       rmSync(dmg, { recursive: true, force: true });
       mkdirSync(dmg);
-      // `create` makes the same kind of image, but takes seconds.
-      execFileSync('hdiutil', ['makehybrid', '-quiet', '-hfs', '-o', join(dmg, 'Sample.dmg'), join(bundle, 'macos')]);
+      // Not compressed: that takes seconds more, both here and to open it.
+      execFileSync('hdiutil', ['create', '-quiet', '-fs', 'HFS+', '-format', 'UDRW', '-srcfolder', join(bundle, 'macos'), join(dmg, 'Sample.dmg')]);
     };
     pack();
     sign(app);
