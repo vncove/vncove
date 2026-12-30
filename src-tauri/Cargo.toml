@@ -1,6 +1,6 @@
 [package]
 name = "vncove"
-version = "0.9.0"
+version = "0.9.1"
 description = "VNCove - A local-first visual novel library and launcher"
 authors = ["Josh and VNCove Contributors"]
 license = "PolyForm-Noncommercial-1.0.0"
