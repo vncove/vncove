@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Play a Windows-only Ren'Py visual novel on macOS without Wine by running it on a Ren'Py SDK that VNCove manages.">
-  <title>Play a Windows Ren’Py game on a Mac · VNCove docs</title>
+  <meta name="description" content="How to play a Windows-only Ren'Py game on a Mac without Wine, using VNCove or the free Ren'Py SDK by hand, and what to try if it won't start.">
+  <title>Play Windows Ren’Py games on a Mac without Wine · VNCove docs</title>
   <link rel="canonical" href="https://vncove.github.io/vncove/docs/renpy-on-mac.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="VNCove">
-  <meta property="og:title" content="Play a Windows Ren’Py game on a Mac · VNCove docs">
-  <meta property="og:description" content="Play a Windows-only Ren'Py visual novel on macOS without Wine by running it on a Ren'Py SDK that VNCove manages.">
+  <meta property="og:title" content="Play Windows Ren’Py games on a Mac without Wine · VNCove docs">
+  <meta property="og:description" content="How to play a Windows-only Ren'Py game on a Mac without Wine, using VNCove or the free Ren'Py SDK by hand, and what to try if it won't start.">
   <meta property="og:url" content="https://vncove.github.io/vncove/docs/renpy-on-mac.html">
   <meta property="og:image" content="https://vncove.github.io/vncove/social.jpg">
   <meta property="og:image:width" content="1200">
@@ -67,9 +67,21 @@
     <main id="content" class="docs-main">
       <header class="topic-heading">
         <svg width="32" height="32" viewBox="0 0 24 24" class="topic-icon" aria-hidden="true" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="currentColor"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
-        <div><p class="section-name">Tutorials</p><h1>Tutorial: play a Windows Ren’Py game on a Mac</h1></div>
+        <div><p class="section-name">Tutorials</p><h1>Tutorial: play Windows Ren’Py games on a Mac without Wine</h1></div>
       </header>
-<p class="lead">Many Ren’Py games only ship a Windows build. Because Ren’Py games are mostly scripts and assets, VNCove can run them on macOS through an official Ren’Py SDK of the same version series, without Wine.</p>
+<p class="lead">You can often play a Windows-only Ren’Py game on a Mac without Wine. The story, art and music are usually the same files on every system, so a Mac copy of Ren’Py can run them. VNCove sets that up for you, or you can <a href="#by-hand">do it by hand</a>.</p>
+
+      <p>Check the game’s download page for a Mac version first. If there is one, use that.</p>
+
+      <h2 id="steps">Set it up in VNCove</h2>
+      <ol class="steps">
+        <li><a href="install.html#macos">Install VNCove</a> and <a href="first-library.html#import">import the game</a>. VNCove reads its Ren’Py version from the files.</li>
+        <li>Open <strong>Settings</strong> (<kbd>Cmd</kbd> <kbd>,</kbd>) and scroll to <strong>Ren’Py engine versions</strong>.</li>
+        <li>Choose <strong>Download</strong> next to the matching version. VNCove downloads the official SDK from renpy.org (a few hundred megabytes).</li>
+        <li>Return to the game page and choose <strong>Open</strong>.</li>
+      </ol>
+      <p>Or choose <strong>Open</strong> first. If the game needs an SDK you don’t have, VNCove names one that fits, and <strong>Download … and open</strong> gets it and opens the game.</p>
+      <aside class="tip">Already have a Ren’Py SDK on disk? Choose <strong>Add Ren’Py from a folder…</strong> instead.</aside>
 
       <h2 id="how">How VNCove picks a launcher</h2>
       <p>When you open a Ren’Py game, VNCove tries these in order and uses the first that works:</p>
@@ -81,19 +93,19 @@
       </ol>
       <p>On Windows, a Mac-only <code>.app</code> can run the same way through a Windows SDK.</p>
 
-      <h2 id="steps">Set it up</h2>
-      <ol class="steps">
-        <li><a href="first-library.html#import">Import the game</a> as usual. VNCove reads its Ren’Py version from the files.</li>
-        <li>Open <strong>Settings</strong> (<kbd>Cmd</kbd> <kbd>,</kbd>) and scroll to <strong>Ren’Py engine versions</strong>.</li>
-        <li>Choose <strong>Download</strong> next to the matching version. VNCove downloads the official SDK from renpy.org (a few hundred megabytes).</li>
-        <li>Return to the game page and choose <strong>Open</strong>.</li>
-      </ol>
-      <p>Or choose <strong>Open</strong> first. If the game needs an SDK you don’t have, VNCove names one that fits, and <strong>Download … and open</strong> gets it and opens the game.</p>
-      <aside class="tip">Already have a Ren’Py SDK on disk? Choose <strong>Add Ren’Py from a folder…</strong> instead.</aside>
-
       <h2 id="version">Which version do I need?</h2>
       <p>Match the game’s major and minor version when available (for example, 8.2 for an 8.2 game). If you don’t have the exact minor version, VNCove picks the closest SDK in the same series. The game page shows the version VNCove detected.</p>
       <p>Ren’Py 7 and Ren’Py 8 aren’t interchangeable, and VNCove won’t swap between them automatically. It also won’t move a game to an older SDK than the one you last played it on, since older versions may not load newer saves; pin an older SDK manually if you need to. VNCove doesn’t download Ren’Py 6 SDKs, so Windows-only Ren’Py 6 games need Wine.</p>
+
+      <h2 id="by-hand">Do it by hand with the Ren’Py SDK</h2>
+      <p>You don’t need VNCove for this. The Ren’Py SDK is the free kit developers use to make these games, and it can open a finished one too.</p>
+      <ol class="steps">
+        <li>Download the Mac SDK from <a href="https://www.renpy.org/release_list.html">renpy.org</a>. Pick a version close to the one the game was made with.</li>
+        <li>Unzip the game. Find the folder that has another folder named <code>game</code> inside it.</li>
+        <li>Move that whole folder into your Ren’Py projects folder. The Ren’Py launcher asks you to pick one, and you can change it in its preferences.</li>
+        <li>Open the Ren’Py launcher, select the game and choose <strong>Launch Project</strong>.</li>
+      </ol>
+      <p>Played this way, the game runs outside VNCove’s sandbox, so only open games you trust.</p>
 
       <h2 id="saves">Where the saves go</h2>
       <p>A rehosted game saves inside VNCove’s sandbox <a href="renpy-saves.html#vncove">like any other game</a>, so Save Manager and <strong>Continue</strong> work the same way. Back up important saves before your first rehosted launch.</p>

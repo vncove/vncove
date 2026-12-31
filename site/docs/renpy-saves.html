@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Find the save folder for a Ren'Py visual novel on Windows, macOS or Linux, and back up your saves manually.">
-  <title>Where Ren’Py games keep their saves · VNCove docs</title>
+  <meta name="description" content="Where Ren'Py save files are on Windows, Mac and Linux, how to open the folder, and how to back up saves or move them to a new version or computer.">
+  <title>Where Ren’Py save files are on Windows, Mac and Linux · VNCove docs</title>
   <link rel="canonical" href="https://vncove.github.io/vncove/docs/renpy-saves.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="VNCove">
-  <meta property="og:title" content="Where Ren’Py games keep their saves · VNCove docs">
-  <meta property="og:description" content="Find the save folder for a Ren'Py visual novel on Windows, macOS or Linux, and back up your saves manually.">
+  <meta property="og:title" content="Where Ren’Py save files are on Windows, Mac and Linux · VNCove docs">
+  <meta property="og:description" content="Where Ren'Py save files are on Windows, Mac and Linux, how to open the folder, and how to back up saves or move them to a new version or computer.">
   <meta property="og:url" content="https://vncove.github.io/vncove/docs/renpy-saves.html">
   <meta property="og:image" content="https://vncove.github.io/vncove/social.jpg">
   <meta property="og:image:width" content="1200">
@@ -67,20 +67,62 @@
     <main id="content" class="docs-main">
       <header class="topic-heading">
         <svg width="32" height="32" viewBox="0 0 24 24" class="topic-icon" aria-hidden="true" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="currentColor"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
-        <div><p class="section-name">Reference</p><h1>Where Ren’Py games keep their saves</h1></div>
+        <div><p class="section-name">Reference</p><h1>Where Ren’Py save files are on Windows, Mac and Linux</h1></div>
       </header>
-<p class="lead">Most Ren’Py games store saves outside the game folder so they survive updates or reinstalls. The exact location depends on your OS and whether you <a href="#vncove">play through VNCove</a>.</p>
+<p class="lead">Most Ren’Py games keep their saves in a folder named <code>RenPy</code> in your user account, separate from the game. If you <a href="#vncove">play through VNCove</a>, they’re somewhere else.</p>
 
-      <h2 id="folders">Default save folders</h2>
+      <h2 id="folders">Save folders on Windows, Mac and Linux</h2>
       <table>
         <thead><tr><th scope="col">System</th><th scope="col">Folder</th></tr></thead>
         <tbody>
           <tr><td>Windows</td><td><code>%APPDATA%\RenPy\</code></td></tr>
-          <tr><td>macOS</td><td><code>~/Library/RenPy/</code></td></tr>
+          <tr><td>Mac</td><td><code>~/Library/RenPy/</code></td></tr>
           <tr><td>Linux</td><td><code>~/.renpy/</code></td></tr>
         </tbody>
       </table>
-      <p>Each game has its own subfolder chosen by the developer (often the title plus a number). These locations come from the <a href="https://www.renpy.org/doc/html/config.html">Ren’Py documentation</a>.</p>
+      <p>Each game has its own subfolder chosen by the developer (often the title plus a number). These locations come from the <a href="https://www.renpy.org/doc/html/config.html#var-config.save_directory">Ren’Py documentation</a>.</p>
+      <p>Many games also keep a copy in <code>game/saves</code>, inside the game’s own folder. Ren’Py reads both places and uses the newer copy of each save, so a save you delete from only one can still show up.</p>
+
+      <h2 id="open">How to open the folder</h2>
+      <ul>
+        <li><strong>Windows:</strong> press <kbd>Windows</kbd> <kbd>R</kbd>, enter <code>%APPDATA%\RenPy</code> and press <kbd>Enter</kbd>.</li>
+        <li><strong>Mac:</strong> in Finder, press <kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>G</kbd> and enter <code>~/Library/RenPy</code> (Finder hides <code>Library</code> by default).</li>
+        <li><strong>Linux:</strong> open <code>~/.renpy</code> in your file manager (show hidden files for dot-folders).</li>
+      </ul>
+
+      <h2 id="missing">If your game isn’t there</h2>
+      <ul>
+        <li>Check <code>game/saves</code> inside the game’s own folder. Some games only save there.</li>
+        <li>If you play through VNCove, open <a href="save-manager.html">Save Manager</a> to see the folders VNCove checks.</li>
+        <li>Make a new save in the game, then sort save folders by modified date to spot the newest one.</li>
+      </ul>
+
+      <h2 id="copy">Back up your saves by hand</h2>
+      <ol class="steps">
+        <li>Close the game.</li>
+        <li>Copy the game’s entire save folder. <code>.save</code> files are your save slots; <code>persistent</code> stores preferences, unlocked galleries and seen endings.</li>
+      </ol>
+      <p>To put a backup back:</p>
+      <ol class="steps">
+        <li>Close the game. Move everything out of its save folder and into a new folder somewhere safe.</li>
+        <li>Do the same with <code>game/saves</code>, if the game has one. Otherwise a newer save there is used instead of your backup.</li>
+        <li>Copy your backup into the save folder.</li>
+      </ol>
+
+      <h2 id="update">Keep your saves when a game updates</h2>
+      <p>A new version normally finds your old saves by itself, because it looks in the same folder. Back them up anyway before you update. If the new version starts with no saves:</p>
+      <ul>
+        <li>See if the old version has a <code>game/saves</code> folder, and copy it into the new version’s <code>game</code> folder. Ren’Py may ask if you trust the saves.</li>
+        <li>Look for two folders for the same game in the save folder. The developer may have changed the name.</li>
+      </ul>
+      <p>Ren’Py can’t always load a save after the script has changed a lot. Keep the old version until you’ve loaded your save in the new one.</p>
+
+      <h2 id="move">Move saves to another computer</h2>
+      <ol class="steps">
+        <li>Open the game once on the new computer, then quit without saving. This creates its save folder.</li>
+        <li>Copy the files from the old computer’s save folder into the new one. Use the same version of the game on both.</li>
+        <li>Open the game and load a save. Newer versions of Ren’Py ask if you trust saves from another computer. Only say yes to your own saves.</li>
+      </ol>
 
       <h2 id="vncove">Games launched through VNCove</h2>
       <p>Sandboxed games save inside their own sandbox folder. Open it from the game page, or look under <code>sandboxes</code> inside <a href="privacy.html#where">VNCove’s data folder</a>:</p>
@@ -94,27 +136,8 @@
       </table>
       <p>If you turn the sandbox off for a game, it uses the default system folder again. VNCove copies your save slots across when you switch; persistent data such as gallery unlocks, seen text and preferences isn’t copied.</p>
 
-      <h2 id="open">Open the default folder</h2>
-      <ul>
-        <li><strong>Windows:</strong> press <kbd>Windows</kbd> <kbd>R</kbd>, enter <code>%APPDATA%\RenPy</code> and press <kbd>Enter</kbd>.</li>
-        <li><strong>macOS:</strong> in Finder, press <kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>G</kbd> and enter <code>~/Library/RenPy</code> (Finder hides <code>Library</code> by default).</li>
-        <li><strong>Linux:</strong> open <code>~/.renpy</code> in your file manager (show hidden files for dot-folders).</li>
-      </ul>
-
-      <h2 id="missing">If your game isn’t there</h2>
-      <ul>
-        <li>Check <code>game/saves</code> inside the game’s own folder. Some games save there instead.</li>
-        <li>If you play through VNCove, open <a href="save-manager.html">Save Manager</a> to see the folders VNCove checks.</li>
-        <li>Make a new save in the game, then sort save folders by modified date to spot the newest one.</li>
-      </ul>
-
-      <h2 id="copy">Manual backup</h2>
-      <ol class="steps">
-        <li>Close the game.</li>
-        <li>Copy the game’s entire save folder. <code>.save</code> files are your save slots; <code>persistent</code> stores preferences, unlocked galleries and seen endings.</li>
-        <li>Before restoring manually, close the game and back up the current folder first.</li>
-      </ol>
-      <p>VNCove handles backups and exports directly: see <a href="backup-before-a-choice.html">back up before a choice</a> and <a href="move-computers.html">move to another computer</a>.</p>
+      <h2 id="with-vncove">Do it in VNCove</h2>
+      <p>VNCove can back up, restore and export saves without you opening these folders. See <a href="backup-before-a-choice.html">back up before a choice</a> and <a href="move-computers.html">move to another computer</a>.</p>
       <nav class="pager" aria-label="Previous and next page"><a rel="prev" href="engines.html"><span>Previous</span>Engine compatibility</a><a rel="next" href="shortcuts.html"><span>Next</span>Keyboard shortcuts</a></nav>
     </main>
   </div>

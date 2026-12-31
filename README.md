@@ -4,21 +4,21 @@ Bring visual novels you own into one desktop library. Import a game folder or ZI
 
 ## Download
 
-VNCove 0.9.0 is a free public beta. Pick your computer to start the download:
+VNCove 0.9.1 is a free public beta. Pick your computer to start the download:
 
 | Your computer | Download |
 | --- | --- |
-| **Windows** 10 or 11 | [**Download for Windows**](https://github.com/vncove/vncove/releases/download/v0.9.0/VNCove_0.9.0_x64-setup.exe) (.exe) |
-| **Mac** with an M1 chip or later | [**Download for Apple silicon**](https://github.com/vncove/vncove/releases/download/v0.9.0/VNCove_0.9.0_aarch64.dmg) (.dmg) |
-| **Mac** with an Intel processor | [**Download for Intel Mac**](https://github.com/vncove/vncove/releases/download/v0.9.0/VNCove_0.9.0_x64.dmg) (.dmg) |
-| **Linux:** Ubuntu or Debian | [**Download for Ubuntu and Debian**](https://github.com/vncove/vncove/releases/download/v0.9.0/VNCove_0.9.0_amd64.deb) (.deb) |
-| **Linux:** Fedora | [**Download for Fedora**](https://github.com/vncove/vncove/releases/download/v0.9.0/VNCove-0.9.0-1.x86_64.rpm) (.rpm) |
+| **Windows** 10 or 11 | [**Download for Windows**](https://github.com/vncove/vncove/releases/download/v0.9.1/VNCove_0.9.1_x64-setup.exe) (.exe) |
+| **Mac** with an M1 chip or later | [**Download for Apple silicon**](https://github.com/vncove/vncove/releases/download/v0.9.1/VNCove_0.9.1_aarch64.dmg) (.dmg) |
+| **Mac** with an Intel processor | [**Download for Intel Mac**](https://github.com/vncove/vncove/releases/download/v0.9.1/VNCove_0.9.1_x64.dmg) (.dmg) |
+| **Linux:** Ubuntu or Debian | [**Download for Ubuntu and Debian**](https://github.com/vncove/vncove/releases/download/v0.9.1/VNCove_0.9.1_amd64.deb) (.deb) |
+| **Linux:** Fedora | [**Download for Fedora**](https://github.com/vncove/vncove/releases/download/v0.9.1/VNCove-0.9.1-1.x86_64.rpm) (.rpm) |
 
 Not sure which Mac you have? Open the Apple menu and choose **About This Mac**. “Chip” means Apple silicon, “Processor” means Intel. Macs need macOS 14 Sonoma or later. The Windows and Linux downloads are for 64-bit Intel and AMD computers.
 
 The downloads aren’t signed yet, so your computer may warn you the first time you open VNCove. The [install guide](https://vncove.github.io/vncove/docs/install.html) shows what to click.
 
-[Release notes](https://github.com/vncove/vncove/releases/tag/v0.9.0) · [All versions](https://github.com/vncove/vncove/releases) · [Build from source](CONTRIBUTING.md#development-setup)
+[Release notes](https://github.com/vncove/vncove/releases/tag/v0.9.1) · [All versions](https://github.com/vncove/vncove/releases) · [Build from source](CONTRIBUTING.md#development-setup)
 
 ![VNCove library showing game covers and reading progress](site/library.webp)
 

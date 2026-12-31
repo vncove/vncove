@@ -4,7 +4,7 @@ All notable changes to **VNCove** are recorded here. The format follows [Keep a 
 
 ## [Unreleased]
 
-## [0.9.1] - 2026-12-29
+## [0.9.1] - 2026-12-30
 
 Mostly fixes for importing games and syncing with Spark.
 
