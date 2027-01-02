@@ -21,6 +21,26 @@ export function PrivacySettings() {
     void load().catch(() => {});
   }, [load]);
 
+  // The first message leaves a moment after it is queued. Until then there is nothing to delete.
+  // Crash reports alone queue nothing until something breaks.
+  const beforeFirst = !!reports && reports.sends && !reports.contacted
+    && (reports.usage || reports.waiting.length > 0);
+  useEffect(() => {
+    if (!beforeFirst) return;
+    let timer: ReturnType<typeof setTimeout>;
+    let stopped = false;
+    const again = () => {
+      timer = setTimeout(() => void load().catch(() => {}).finally(() => {
+        if (!stopped) again();
+      }), 2000);
+    };
+    again();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [beforeFirst, load]);
+
   const attempt = async (action: Promise<void>, done?: string) => {
     try {
       await action;

@@ -159,6 +159,89 @@ describe('Settings → Privacy', () => {
     expect(screen.getByText(/as soon as it can connect/)).toHaveTextContent('up to two weeks');
   });
 
+  it('offers deletion as soon as the first message leaves', async () => {
+    await show();
+    const remove = screen.getByRole('button', { name: 'Delete my data' });
+    vi.useFakeTimers();
+    try {
+      await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: 'Share anonymous usage counts' })); });
+      expect(remove).toBeDisabled();
+      reports = { ...reports, contacted: true };
+      await act(() => vi.advanceTimersByTimeAsync(2000));
+      expect(remove).toBeEnabled();
+      const loads = called('get_reports');
+      await act(() => vi.advanceTimersByTimeAsync(10000));
+      expect(called('get_reports')).toBe(loads);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ['only crash reports are on', { crash: true }],
+    ['this build sends nothing', { usage: true, sends: false }],
+  ])('doesn’t keep asking when %s', async (_, state) => {
+    reports = { ...OFF, ...state };
+    vi.useFakeTimers();
+    try {
+      await act(async () => { render(<PrivacySettings />); });
+      const loads = called('get_reports');
+      await act(() => vi.advanceTimersByTimeAsync(20000));
+      expect(called('get_reports')).toBe(loads);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('asks one at a time, and stops when Settings closes', async () => {
+    reports = { ...OFF, usage: true };
+    vi.useFakeTimers();
+    try {
+      let page!: ReturnType<typeof render>;
+      await act(async () => { page = render(<PrivacySettings />); });
+      const loads = called('get_reports');
+      let answer!: (value: Reports) => void;
+      backend.invoke.mockImplementationOnce(() => new Promise((done) => { answer = done; }));
+      await act(() => vi.advanceTimersByTimeAsync(20000));
+      expect(called('get_reports')).toBe(loads + 1);
+      await act(async () => answer(reports));
+      await act(() => vi.advanceTimersByTimeAsync(2000));
+      expect(called('get_reports')).toBe(loads + 2);
+      page.unmount();
+      await act(() => vi.advanceTimersByTimeAsync(20000));
+      expect(called('get_reports')).toBe(loads + 2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(['before', 'during'])('ignores an answer asked for %s a choice', async (when) => {
+    reports = { ...OFF, usage: true };
+    await show();
+    const old = reports;
+    const { load, choose } = useReportsStore.getState();
+    let answer!: (value: Reports) => void;
+    let saved!: (value: Reports) => void;
+    const late = () => backend.invoke.mockImplementationOnce(() => new Promise((done) => { answer = done; }));
+    const save = () => backend.invoke.mockImplementationOnce(() => new Promise((done) => { saved = done; }));
+    await act(async () => {
+      let loading: Promise<void>;
+      let choosing: Promise<void>;
+      if (when === 'before') {
+        late(); loading = load();
+        save(); choosing = choose({ crash: false, usage: false });
+      } else {
+        save(); choosing = choose({ crash: false, usage: false });
+        late(); loading = load();
+      }
+      saved({ ...OFF });
+      await choosing;
+      answer(old);
+      await loading;
+    });
+    expect(screen.getByRole('checkbox', { name: 'Share anonymous usage counts' })).not.toBeChecked();
+  });
+
   it('asks before it deletes', async () => {
     reports = { ...OFF, usage: true, contacted: true };
     await show();
