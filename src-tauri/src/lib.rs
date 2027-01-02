@@ -116,14 +116,6 @@ fn library_titles(state: &State<AppState>) -> Result<Vec<String>, String> {
     Ok(games.into_iter().map(|game| game.title).collect())
 }
 
-/// `library_titles`, unless another title would sync `game`'s folder too.
-#[cfg(target_os = "macos")]
-fn with_own_sync_folder(state: &State<AppState>, game: &Game) -> Result<Vec<String>, String> {
-    let games = with_db(state, |conn| db::get_all_games(conn).map_err(|e| e.to_string()))?;
-    saves::spark_sync::check_own_folder(game, &games)?;
-    Ok(games.into_iter().map(|game| game.title).collect())
-}
-
 fn engine_from_str(s: &str) -> Engine {
     Engine::from_str(s).unwrap_or(Engine::Other)
 }
@@ -3369,18 +3361,6 @@ async fn detect_spark_sync_status(
     }
 }
 
-/// Saves the reader restored, which sync must treat as their latest choice.
-#[cfg(target_os = "macos")]
-fn restored_saves(
-    game: &db::Game,
-    app_data: Option<&Path>,
-) -> Result<saves::spark_sync::Restored, String> {
-    match app_data {
-        Some(ad) if game.engine == "renpy" => saves::history::restored(game, ad),
-        _ => Ok(Default::default()),
-    }
-}
-
 #[tauri::command]
 async fn sync_saves_with_spark(
     game_id: String,
@@ -3402,31 +3382,12 @@ async fn sync_saves_with_spark(
             .map_err(|e| e.to_string())?
             .ok_or_else(|| format!("Game not found: {}", game_id))
     })?;
-    let library = with_own_sync_folder(&state, &game)?;
-
-    if game.engine != "renpy" {
-        return Err("Only the saves of Ren’Py titles can be synced.".into());
-    }
-    saves::history::require_closed(&game)?;
-    saves::check_save_folders(&game, &app_data(&app)?)?;
-    capture_history(game.clone(), app_data(&app)?, "Before sync").await?;
-    let app_data = app.path().app_data_dir().ok();
-    let restored = restored_saves(&game, app_data.as_deref())?;
-    let removed = saves::history::removed(&game, app_data.as_deref().ok_or("Missing application folder")?)?;
+    let library = with_db(&state, |conn| db::get_all_games(conn).map_err(|e| e.to_string()))?;
+    let ad = app_data(&app)?;
     let source = saves::spark_sync::sync_source_label(custom_path.as_deref());
 
     let (sync_res, remote_dir) = tokio::task::spawn_blocking(move || {
-        let places = saves::places(&game, app_data.as_deref().ok_or("Missing application folder")?);
-        let spark_root = saves::spark_sync::sync_root(custom_path)?
-            .ok_or_else(|| {
-                "Could not locate iCloud Drive Spark folder. Please specify a folder in Settings."
-                    .to_string()
-            })?;
-
-        let remote_dir = saves::spark_sync::resolve_spark_game_saves_dir(&spark_root, &game.title, &library);
-        let sync_result = saves::spark_sync::sync_title(&places.files, &places.dirs, &remote_dir, &restored, &removed);
-
-        sync_result.map(|result| (result, remote_dir))
+        saves::spark_sync::sync_library_title(&game, &library, &ad, custom_path)
     })
     .await
     .map_err(|e| e.to_string())??;
@@ -3479,34 +3440,11 @@ async fn get_spark_slot_diffs(
             .map_err(|e| e.to_string())?
             .ok_or_else(|| format!("Game not found: {}", game_id))
     })?;
-    let library = with_own_sync_folder(&state, &game)?;
-
-    let eng = engine_from_str(&game.engine);
-    let app_data = app.path().app_data_dir().ok();
+    let library = with_db(&state, |conn| db::get_all_games(conn).map_err(|e| e.to_string()))?;
+    let ad = app_data(&app)?;
 
     tokio::task::spawn_blocking(move || {
-        let core = cores::get(eng);
-        let game_path = PathBuf::from(&game.path);
-        let ctx = cores::SaveCtx {
-            game_id: &game_id,
-            game_path: &game_path,
-            sandboxed: game.sandboxed,
-            app_data: app_data.as_deref(),
-        };
-
-        let local_slots = core.list_slots(&ctx);
-        let files = ctx.files_with(&core.save_dirs(&ctx));
-        let restored = restored_saves(&game, app_data.as_deref())?;
-
-        let spark_root = saves::spark_sync::sync_root(custom_path)?;
-
-        let remote_dir = if let Some(root) = spark_root {
-            saves::spark_sync::resolve_spark_game_saves_dir(&root, &game.title, &library)
-        } else {
-            return Ok(saves::spark_sync::diff_save_slots(&files, &local_slots, Path::new(""), &game_id, app_data.as_deref(), &restored));
-        };
-
-        Ok(saves::spark_sync::diff_save_slots(&files, &local_slots, &remote_dir, &game_id, app_data.as_deref(), &restored))
+        saves::spark_sync::compare_library_title(&game, &library, &ad, custom_path)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -3536,38 +3474,11 @@ async fn resolve_spark_slot(
             .map_err(|e| e.to_string())?
             .ok_or_else(|| format!("Game not found: {}", game_id))
     })?;
-    let library = with_own_sync_folder(&state, &game)?;
-
-    saves::history::require_closed(&game)?;
-    saves::check_save_folders(&game, &app_data(&app)?)?;
-    capture_history(game.clone(), app_data(&app)?, "Before sync").await?;
-    let app_data = app.path().app_data_dir().ok();
+    let library = with_db(&state, |conn| db::get_all_games(conn).map_err(|e| e.to_string()))?;
+    let ad = app_data(&app)?;
 
     tokio::task::spawn_blocking(move || {
-        let ad = app_data.as_deref().ok_or("Missing application folder")?;
-        let places = saves::places(&game, ad);
-
-        let spark_root = saves::spark_sync::sync_root(custom_path)?
-            .ok_or_else(|| "Could not locate iCloud Drive Spark folder".to_string())?;
-
-        let remote_dir = saves::spark_sync::resolve_spark_game_saves_dir(&spark_root, &game.title, &library);
-
-        if action == "keep_both" {
-            return saves::history::keep_both(&game, ad, &remote_dir, &slot_name);
-        }
-        let made = !GameFiles::default().and(&spark_root).is_dir(&remote_dir);
-        if slot_name == "persistent" {
-            return Err("Gallery and endings stay on their original device.".into());
-        }
-
-        let (res, chosen) = saves::spark_sync::choose_version(
-            &places.files.clone().and(&remote_dir), &places.dirs, &remote_dir, &slot_name, &action,
-        )?;
-        if game.engine == "renpy" {
-            saves::history::note_restored(&game, ad, &chosen)?;
-        }
-
-        Ok(if made { format!("{res} {}", saves::spark_sync::new_folder_note(&remote_dir)) } else { res })
+        saves::spark_sync::resolve_library_slot(&game, &library, &ad, custom_path, &slot_name, &action)
     })
     .await
     .map_err(|e| e.to_string())?

@@ -50,6 +50,7 @@ vncove/
 │   └── engine/                   # Engine ID enum
 └── scripts/
     ├── verify-all.mjs            # What npm run test:verify runs
+    ├── check-spark-sync.mjs      # What npm run check:spark runs
     ├── build-site.mjs            # Builds the website from site/src
     ├── generate-notices.mjs      # Collects third-party license notices
     └── generate-icons.mjs        # Regenerates the app icons
@@ -83,4 +84,4 @@ Spark is a separate app that plays Ren'Py games on iPhone and iPad. VNCove syncs
 
 - `find_spark_saves_roots` in `src-tauri/src/saves/spark_sync.rs` looks for Spark's folder under `~/Library/Mobile Documents/`: first Spark's own container (`iCloud~com~ai~devl~Spark/Documents/Saves`), then `Spark`, `Spark - Ren'Py Novels` and `RenPy` in `com~apple~CloudDocs`.
 - Sync compares slots by timestamp. When one side replaces the other, the replaced file is kept as `.conflict_local_<timestamp>` or `.conflict_spark_<timestamp>`. Slots with equal times and different contents are left for the reader to compare.
-- After changing sync, repeat the [Spark checks](docs/RELEASING.md#spark-sync).
+- After changing sync, run `npm run check:spark`. The [release checks](docs/RELEASING.md#spark-sync) say when a real iPhone is needed too.

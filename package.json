@@ -21,6 +21,7 @@
     "test:watch": "vitest",
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
     "test:verify": "node scripts/verify-all.mjs",
+    "check:spark": "node scripts/check-spark-sync.mjs",
     "tauri": "node scripts/tauri.mjs"
   },
   "dependencies": {
