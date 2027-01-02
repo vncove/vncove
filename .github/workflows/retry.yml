@@ -2,7 +2,8 @@ name: Retry jobs that never started
 
 # GitHub sometimes has no machine free and gives up on a job before its first step. It marks that job
 # as cancelled and the run as failed. This starts such jobs again, up to five tries in all. A run
-# where any job really failed is left alone, and so is one that a person cancelled.
+# where any job really failed is left alone, and so is one that a person cancelled or that has a newer
+# run on its branch, because CI would cancel the newer one.
 # It never checks out or runs code from the run it looks at.
 
 on:
@@ -24,13 +25,22 @@ jobs:
       GH_REPO: ${{ github.repository }}
       RUN: ${{ github.event.workflow_run.id }}
       ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      WORKFLOW: ${{ github.event.workflow_run.workflow_id }}
     steps:
       - name: Retry if the only problem was a missing machine
         run: |
           jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100")
           if jq -e '[.jobs[] | select(.conclusion | IN("success", "skipped") | not)]
               | length > 0 and all((.steps | length) == 0 and (.runner_id // 0) == 0)' <<<"$jobs"; then
-            gh run rerun "$RUN" --failed
+            runs=$(gh api "repos/$GH_REPO/actions/workflows/$WORKFLOW/runs?per_page=100")
+            if jq -e --slurpfile event "$GITHUB_EVENT_PATH" '$event[0].workflow_run as $old
+                | any(.workflow_runs[]; .run_number > $old.run_number and .event == $old.event
+                    and .head_branch == $old.head_branch
+                    and .head_repository.id == $old.head_repository.id)' <<<"$runs"; then
+              echo "The branch has a newer run, so nothing is retried."
+            else
+              gh run rerun "$RUN" --failed
+            fi
           else
             echo "A job really failed, so nothing is retried."
           fi
