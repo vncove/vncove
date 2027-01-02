@@ -159,6 +159,24 @@ describe('Settings → Privacy', () => {
     expect(screen.getByText(/as soon as it can connect/)).toHaveTextContent('up to two weeks');
   });
 
+  it('offers deletion as soon as the first message leaves', async () => {
+    await show();
+    const remove = screen.getByRole('button', { name: 'Delete my data' });
+    vi.useFakeTimers();
+    try {
+      await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: 'Share anonymous usage counts' })); });
+      expect(remove).toBeDisabled();
+      reports = { ...reports, contacted: true };
+      await act(() => vi.advanceTimersByTimeAsync(2000));
+      expect(remove).toBeEnabled();
+      const loads = called('get_reports');
+      await act(() => vi.advanceTimersByTimeAsync(10000));
+      expect(called('get_reports')).toBe(loads);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('asks before it deletes', async () => {
     reports = { ...OFF, usage: true, contacted: true };
     await show();

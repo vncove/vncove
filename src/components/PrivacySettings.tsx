@@ -21,6 +21,14 @@ export function PrivacySettings() {
     void load().catch(() => {});
   }, [load]);
 
+  // The first message leaves a moment after a switch goes on. Until then there is nothing to delete.
+  const beforeFirst = !!reports && reports.sends && (reports.crash || reports.usage) && !reports.contacted;
+  useEffect(() => {
+    if (!beforeFirst) return;
+    const timer = setInterval(() => void load().catch(() => {}), 2000);
+    return () => clearInterval(timer);
+  }, [beforeFirst, load]);
+
   const attempt = async (action: Promise<void>, done?: string) => {
     try {
       await action;
