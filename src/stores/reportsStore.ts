@@ -23,12 +23,29 @@ const NO_PROBLEM: Problem = {
   crashes: [],
 };
 
+/** Goes up when a choice or deletion begins and when it ends. */
+let changes = 0;
+
+async function change(command: string, args?: Record<string, unknown>): Promise<Reports> {
+  changes += 1;
+  try {
+    return await safeInvoke<Reports>(command, args);
+  } finally {
+    changes += 1;
+  }
+}
+
 export const useReportsStore = create<ReportsState>((set, get) => ({
   reports: null,
   problem: null,
-  load: async () => set({ reports: await safeInvoke<Reports | null>('get_reports') }),
-  choose: async (choice) => set({ reports: await safeInvoke<Reports>('choose_reports', choice) }),
-  deleteData: async () => set({ reports: await safeInvoke<Reports>('delete_report_data') }),
+  load: async () => {
+    const before = changes;
+    const reports = await safeInvoke<Reports | null>('get_reports');
+    // An answer from before a choice would show the old switches, and the next click would save them.
+    if (before === changes) set({ reports });
+  },
+  choose: async (choice) => set({ reports: await change('choose_reports', choice) }),
+  deleteData: async () => set({ reports: await change('delete_report_data') }),
   openProblem: async () => {
     // Someone who wants to report a problem can do so even if VNCove can't add anything itself.
     const problem = await safeInvoke<Problem | null>('get_problem').catch(() => null);
