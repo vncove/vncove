@@ -125,8 +125,30 @@ impl Desk {
         found.into_iter().find(|diff| diff.slot_key == slot).unwrap().status
     }
 
+    fn try_choose(&self, slot: &str, action: &str) -> Result<String, String> {
+        resolve_library_slot(self.game(), &self.library, self.temp.path(), self.chosen.clone(), slot, action)
+    }
+
     fn choose(&self, slot: &str, action: &str) {
-        resolve_library_slot(self.game(), &self.library, self.temp.path(), self.chosen.clone(), slot, action).unwrap();
+        self.try_choose(slot, action).unwrap();
+    }
+
+    /// Neither a sync nor a choice goes ahead, for this reason, and no save changes.
+    fn refuses(&self, reason: &str) {
+        let before = (contents(&self.local()), contents(&self.spark));
+        for done in [self.try_sync().map(drop), self.try_choose("1-1", "pull_spark").map(drop), self.try_choose("1-1", "push_local").map(drop)] {
+            let said = done.expect_err(reason);
+            assert!(said.contains(reason), "{said}");
+        }
+        assert!((contents(&self.local()), contents(&self.spark)) == before, "a refused sync changed a save");
+    }
+
+    /// Go back to the oldest moment in the title's save history.
+    fn restore_oldest(&self) {
+        let run = |action, id| history::run(self.game(), self.temp.path(), action, id, None).unwrap();
+        let list = serde_json::to_value(run("list", 0)).unwrap();
+        let oldest = list["moments"].as_array().unwrap().last().expect("the history is empty")["id"].as_i64().unwrap();
+        run("restore", oldest);
     }
 
     fn read(&self, dir: &Path) -> String {
@@ -184,6 +206,94 @@ fn different_saves_with_one_date_are_left_to_the_reader() {
     assert_eq!(desk.sync(0, 0).unresolved, 1);
     assert_eq!(desk.compare("1-1"), "conflict");
     assert_eq!([desk.read(&desk.local()), desk.read(&desk.remote())], ["mac", "phone"]);
+}
+
+/// Their saves would mix, so neither may sync until the reader renames one.
+#[test]
+fn two_titles_with_one_folder_in_spark_are_refused() {
+    let mut desk = Desk::new();
+    put(&desk.local().join(SLOT), "mac", 100);
+    put(&desk.remote().join(SLOT), "phone", 200);
+    let twin = Game { title: TITLE.to_uppercase(), ..sample_game(desk.temp.path(), "twin") };
+    desk.library.push(twin);
+    let reason = "has the same sync folder";
+    desk.refuses(reason);
+    let compared = compare_library_title(desk.game(), &desk.library, desk.temp.path(), desk.chosen.clone());
+    assert!(compared.unwrap_err().contains(reason));
+}
+
+#[test]
+fn an_open_game_is_refused_until_it_is_closed() {
+    let mut desk = Desk::new();
+    // All tests share the list of open games.
+    desk.library[0].id = uuid::Uuid::new_v4().to_string();
+    put(&desk.local().join(SLOT), "mac", 100);
+    put(&desk.remote().join(SLOT), "phone", 200);
+    let open = || crate::PLAY_SESSIONS.lock().unwrap();
+    open().get_or_insert_default().insert(desk.game().id.clone(), Instant::now());
+    desk.refuses("Close the game first");
+    open().get_or_insert_default().remove(&desk.game().id);
+    desk.sync(1, 0);
+    assert_eq!(desk.read(&desk.local()), "phone");
+}
+
+#[test]
+fn what_a_sync_or_a_choice_replaced_can_be_restored_from_the_history() {
+    let sync = |desk: &Desk| drop(desk.sync(1, 0));
+    let choose = |desk: &Desk| desk.choose("1-1", "pull_spark");
+    for replace in [&sync as &dyn Fn(&Desk), &choose] {
+        let desk = Desk::new();
+        put(&desk.local().join(SLOT), "mac", 100);
+        put(&desk.remote().join(SLOT), "phone", 200);
+        replace(&desk);
+        assert_eq!(desk.read(&desk.local()), "phone");
+        desk.restore_oldest();
+        assert_eq!(desk.read(&desk.local()), "mac");
+    }
+}
+
+/// A restored save has its own, older date, but it is what the reader chose last.
+#[test]
+fn a_restored_save_replaces_the_newer_one_in_spark() {
+    let desk = Desk::new();
+    put(&desk.local().join(SLOT), "first", 100);
+    history::protect(desk.game(), desk.temp.path(), "After you played").unwrap();
+    put(&desk.local().join(SLOT), "second", 200);
+    put(&desk.local().join("2-1-LT1.save"), "made later", 200);
+    desk.sync(0, 2);
+    desk.restore_oldest();
+    assert_eq!(desk.compare("1-1"), "local_newer");
+    // The slot that the restore removed stays in Spark until the reader asks for it.
+    assert_eq!(desk.sync(0, 1).held_back, 1);
+    assert_eq!([desk.read(&desk.local()), desk.read(&desk.remote())], ["first", "first"]);
+    assert!(!desk.local().join("2-1-LT1.save").exists());
+}
+
+/// A chosen save has its own, older date too. A save that another computer put in Spark before the
+/// choice, and that arrives only now, must not win.
+#[test]
+fn a_chosen_save_wins_over_one_from_before_the_choice() {
+    let desk = Desk::new();
+    put(&desk.local().join(SLOT), "mac", 200);
+    put(&desk.remote().join(SLOT), "phone", 100);
+    desk.choose("1-1", "pull_spark");
+    put(&desk.remote().join(SLOT), "arrives late", 300);
+    desk.sync(0, 1);
+    assert_eq!([desk.read(&desk.local()), desk.read(&desk.remote())], ["phone", "phone"]);
+}
+
+/// A game could make its save folder a link to somewhere else.
+#[test]
+#[cfg(unix)]
+fn a_linked_save_folder_is_refused() {
+    let desk = Desk::new();
+    put(&desk.remote().join(SLOT), "phone", 200);
+    let elsewhere = desk.temp.path().join("elsewhere");
+    put(&elsewhere.join(SLOT), "private", 100);
+    fs::create_dir_all(desk.local().parent().unwrap()).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, desk.local()).unwrap();
+    desk.refuses("it’s a link to another place");
+    assert_eq!(desk.read(&elsewhere), "private");
 }
 
 /// With only its own title in the library, nothing says whose the other folders are.
