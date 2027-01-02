@@ -2,7 +2,7 @@
   "name": "vncove",
   "productName": "VNCove",
   "description": "Local-first visual novel library and launcher for desktop",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "private": true,
   "author": "Josh and VNCove Contributors",
   "license": "PolyForm-Noncommercial-1.0.0",
